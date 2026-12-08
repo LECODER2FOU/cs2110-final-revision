@@ -49,17 +49,17 @@ function home(){
 }
 
 function graphDiagram(state,isWeighted=false){
- const pos={s:[52,135],a:[216,47],c:[216,223],b:[414,47],d:[414,223],t:[585,135]};
- let edges='';
+ const pos={s:[52,155],a:[216,65],c:[216,245],b:[414,65],d:[414,245],t:[585,155]};
+ let edges='',labels='';
  const graph=isWeighted?weighted:Object.fromEntries(Object.entries(adjacency).map(([k,vs])=>[k,vs.map(v=>[v,null])]));
  for(const [from,es]of Object.entries(graph)) for(const[to,weight]of es){
   const [x,y]=pos[from],[a,b]=pos[to],len=Math.hypot(a-x,b-y),ux=(a-x)/len,uy=(b-y)/len;
   const active=state.edge?.[0]===from&&state.edge?.[1]===to;
   const parent=isWeighted&&state.prev[to]===from;
   edges+=`<path class="graph-edge ${active?'active-edge':''} ${parent?'parent-edge':''}" d="M${x+ux*25} ${y+uy*25} L${a-ux*29} ${b-uy*29}" marker-end="url(#graph-arrow)"/>`;
-  if(isWeighted){const mx=(x+a)/2+uy*12,my=(y+b)/2-ux*12;edges+=`<rect class="weight-bg" x="${mx-11}" y="${my-13}" width="22" height="23" rx="5"/><text class="weight" x="${mx}" y="${my+4}" text-anchor="middle">${weight}</text>`}
+  if(isWeighted){const fraction=(from==='a'&&to==='d')||(from==='c'&&to==='b')?0.3:0.5;const mx=x+(a-x)*fraction+uy*12,my=y+(b-y)*fraction-ux*12;labels+=`<rect class="weight-bg" x="${mx-11}" y="${my-13}" width="22" height="23" rx="5"/><text class="weight" x="${mx}" y="${my+4}" text-anchor="middle">${weight}</text>`}
  }
- return svg(`<defs><marker id="graph-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6" class="graph-arrow"/></marker></defs>${edges}${nodes.map(v=>{const[x,y]=pos[v];const status=state.current===v?'visiting':state.settled.includes(v)?'settled':state.discovered.includes(v)?'frontier':'far';return `<g class="graph-node ${status}"><circle cx="${x}" cy="${y}" r="24"/><text x="${x}" y="${y+6}" text-anchor="middle">${v}</text>${isWeighted?`<text class="node-distance" x="${x}" y="${y+44}" text-anchor="middle">d = ${state.distance[v]??'∞'}</text>`:''}</g>`}).join('')}`,'Directed graph, source s. Vertex colors show current traversal status.');
+ return svg(`<defs><marker id="graph-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6" class="graph-arrow"/></marker></defs>${edges}${labels}${nodes.map(v=>{const[x,y]=pos[v];const status=state.current===v?'visiting':state.settled.includes(v)?'settled':state.discovered.includes(v)?'frontier':'far';return `<g class="graph-node ${status}"><circle cx="${x}" cy="${y}" r="24"/><text x="${x}" y="${y+6}" text-anchor="middle">${v}</text>${isWeighted?`<text class="node-distance" x="${x}" y="${y<100?y-41:y+44}" text-anchor="middle">d = ${state.distance[v]??'∞'}</text>`:''}</g>`}).join('')}`,'Directed graph, source s. Vertex colors show current traversal status.','0 0 640 320');
 }
 function playerControls(){return `<div class="player-controls"><button data-action="reset" class="icon-button" aria-label="Reset animation" title="Reset">↺</button><button data-action="back" aria-label="Previous step">← Back</button><button data-action="play" class="button primary">▶ Play</button><button data-action="next" aria-label="Next step">Next →</button><span class="step-count"></span><label class="speed">Speed <select aria-label="Animation speed"><option value="1200">1×</option><option value="600">2×</option><option value="2400">0.5×</option></select></label></div>`}
 function player(root,getFrames,draw){
@@ -76,7 +76,7 @@ function graphLab(id){
  const controller=player(root,()=>id===23?dijkstraSnapshots():traversalSnapshots(mode),s=>{
   $('#graph').innerHTML=graphDiagram(s,id===23);$('.trace-message',root).textContent=s.message;
   $('#state').innerHTML=id===23?`<div class="state-title">DISCOVERED MAP</div><table class="distance-table"><thead><tr><th>v</th><th>d(s,v)</th><th>prev</th></tr></thead><tbody>${nodes.map(v=>`<tr class="${s.current===v?'current-row':''}"><td>${v}</td><td>${s.distance[v]??'∞'}</td><td>${s.prev[v]??'—'}</td></tr>`).join('')}</tbody></table><div class="state-title">PRIORITY QUEUE · MIN FIRST</div><div>${chips(s.frontier.map(v=>`${v}: ${s.distance[v]}`))}</div><div class="state-title">SETTLED</div><div>${chips(s.settled)}</div><div class="state-title">FAR-OFF · UNDISCOVERED</div><div>${chips(nodes.filter(v=>!s.discovered.includes(v)))}</div>`:`<div class="state-title">${mode==='bfs'?'QUEUE · FRONT → BACK':'RUNTIME STACK · BOTTOM → TOP'}</div><div>${chips(s.frontier)}</div><div class="state-title">DISCOVERED SET</div><div>${chips(s.discovered)}</div><div class="state-title">VISITED SET · VISIT ORDER</div><div>${chips(s.visited)}</div><div class="state-title">SETTLEMENT ORDER</div><div>${chips(s.settled)}</div>`;
-  $('#invariant-text').textContent=id===23?'Settled distances are final. The minimum-distance frontier vertex has its true shortest distance. Every route to a far-off vertex crosses the frontier.':mode==='bfs'?'The FIFO queue visits vertices in nondecreasing level order. Mark each vertex discovered when it enters the queue.':'Discovered vertices are never revisited. Active runtime frames form a path from s to the current vertex.';
+  $('#invariant-text').textContent=id===23?'At the start of each main-loop iteration: settled distances are final, and the closest frontier vertex has its true shortest distance. Each visit relaxes outgoing edges before settlement.':mode==='bfs'?'The FIFO queue visits vertices in nondecreasing level order. Mark each vertex discovered when it enters the queue.':'Discovered vertices are never revisited. Active runtime frames form a path from s to the current vertex.';
  });
  root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;root.querySelectorAll('[data-mode]').forEach(x=>{x.classList.toggle('selected',x===b);x.setAttribute('aria-pressed',x===b)});controller.reset()}));cleanup=()=>controller.dispose();
 }

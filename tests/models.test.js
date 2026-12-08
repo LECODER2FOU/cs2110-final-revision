@@ -51,7 +51,13 @@ test('Dijkstra final distances and predecessor paths match independent relaxatio
     }
     assert.equal(cost,distances[v]);
   }
-  for (const f of frames) for (const v of f.settled) assert.equal(f.distance[v],distances[v]);
+  for (const f of frames) {
+    for (const v of f.settled) assert.equal(f.distance[v],distances[v]);
+    if(f.current===null && f.frontier.length) {
+      const closest=f.frontier[0];
+      assert.equal(f.distance[closest],distances[closest], 'Frontier-minimum invariant holds at loop boundaries');
+    }
+  }
   assert.equal(final.frontier.length,0);
 });
 

@@ -55,7 +55,7 @@ export function dijkstraSnapshots() {
         sort();snap(`Relax ${current} → ${u}: ${before} → ${candidate}. prev(${u})=${current}; update priority.`);
       } else snap(`Check ${current} → ${u}: candidate ${candidate} ≥ ${distance[u]}; no update.`);
     }
-    settled.push(current);const v=current;current=null;edge=null;snap(`Settle ${v}; its shortest distance is final.`);
+    settled.push(current);const v=current;current=null;edge=null;snap(`Finish visiting ${v}: all outgoing edges processed. Settle ${v}; its shortest distance is final.`);
   }
   return frames;
 }

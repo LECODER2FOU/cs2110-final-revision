@@ -178,7 +178,7 @@ function sourcesPage(){
 }
 function notFound(){ $('#main').innerHTML='<div class="page-intro"><h1>A wrong turn.</h1><p>This page is not in the revision map.</p><a class="button primary" href="#home">Back to overview →</a></div>' }
 function route(){
- cleanup();cleanup=()=>{};const [page='home',raw]=location.hash.slice(1).split('/');const id=Number(raw);
+ cleanup();cleanup=()=>{};const [page,raw]=(location.hash.slice(1)||'home').split('/');const id=Number(raw);
  document.body.classList.toggle('sheet-page',page==='sheet');
  const title=page==='lecture'?lectures.find(l=>l.id===id)?.title:({home:'Overview',practice:'Practice questions',sheet:'Cheat sheet',sources:'Sources'})[page];
  $('#breadcrumb').innerHTML=`CS 2110 <span>/</span> ${escape(title||'Not found')}`;document.title=`${title||'Not found'} · CS 2110 revision lab`;

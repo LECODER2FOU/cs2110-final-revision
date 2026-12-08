@@ -59,6 +59,12 @@ test('Dijkstra final distances and predecessor paths match independent relaxatio
     }
   }
   assert.equal(final.frontier.length,0);
+  const discoverSteps = frames.filter(f => /^Discover /.test(f.message));
+  const updateSteps = frames.filter(f => /^Shorter path to /.test(f.message));
+  assert.equal(discoverSteps.length, 5);
+  assert.equal(updateSteps.length, 3);
+  for (const f of discoverSteps) assert.match(f.message, /add to frontier/);
+  for (const f of updateSteps) assert.match(f.message, /updatePriority/);
 });
 
 test('Snapshots are independent and preserve earlier states', () => {

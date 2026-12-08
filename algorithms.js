@@ -43,16 +43,21 @@ export function dijkstraSnapshots() {
   let current=null,edge=null;
   const sort=()=>frontier.sort((a,b)=>distance[a]-distance[b]||a.localeCompare(b));
   const snap=message=>frames.push(clone({message,discovered,visited,settled,frontier,distance,prev,current,edge}));
-  snap('Initialize d(s)=0. All other distances are ∞ (far-off / undiscovered).');
+  snap('Initialize d(s,s) = 0, prev(s) = null; add s to frontier. All other vertices are undiscovered (∞).');
   while(frontier.length) {
     sort();current=frontier.shift();visited.push(current);edge=null;
-    snap(`Remove ${current}, the minimum-distance frontier vertex (${distance[current]}).`);
+    snap(`Remove ${current} from frontier (min d(s,${current}) = ${distance[current]}). Begin visit.`);
     for(const [u,w] of weighted[current]) {
       edge=[current,u];const candidate=distance[current]+w;
-      if(distance[u]===null||candidate<distance[u]) {
-        const before=distance[u]??'∞';distance[u]=candidate;prev[u]=current;
-        if(!discovered.includes(u)) {discovered.push(u);frontier.push(u);}
-        sort();snap(`Relax ${current} → ${u}: ${before} → ${candidate}. prev(${u})=${current}; update priority.`);
+      if(distance[u]===null) {
+        distance[u]=candidate;prev[u]=current;
+        discovered.push(u);frontier.push(u);
+        sort();snap(`Discover ${u} via ${current} → ${u}: d(s,${u}) = ${candidate}, prev = ${current}; add to frontier.`);
+      } else if(candidate<distance[u]) {
+        const before=distance[u];distance[u]=candidate;prev[u]=current;
+        sort();snap(`Shorter path to ${u} via ${current} → ${u}: ${before} → ${candidate}, prev = ${current}; updatePriority(${u}, ${candidate}).`);
+      } else if(settled.includes(u)) {
+        snap(`Check ${current} → ${u}: ${u} is already settled (candidate ${candidate} ≥ ${distance[u]}); no update.`);
       } else snap(`Check ${current} → ${u}: candidate ${candidate} ≥ ${distance[u]}; no update.`);
     }
     settled.push(current);const v=current;current=null;edge=null;snap(`Finish visiting ${v}: all outgoing edges processed. Settle ${v}; its shortest distance is final.`);

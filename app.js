@@ -10,7 +10,7 @@ let reviewed=read('2110-reviewed',{}), mastered=read('2110-mastered',{}), cleanu
 const totalReviewed=()=>Object.values(reviewed).filter(Boolean).length;
 const arrow='<span aria-hidden="true">↗</span>';
 const chips=items=>items.length?items.map(x=>`<span class="chip">${escape(x)}</span>`).join(''):'<span class="empty-set">∅</span>';
-const svg=(body,label,viewBox='0 0 640 290')=>`<svg viewBox="${viewBox}" role="img" aria-label="${escape(label)}">${body}</svg>`;
+const svg=(body,label,viewBox='0 0 640 290',role='img')=>`<div class="diagram-scroll" style="--diagram-width:${viewBox.split(' ')[2]}px"><svg viewBox="${viewBox}" role="${role}" aria-label="${escape(label)}">${body}</svg></div>`;
 const box=(x,y,w,h,label,cls='')=>`<g class="diagram-box ${cls}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/><text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle">${escape(label)}</text></g>`;
 const line=(x,y,a,b,cls='')=>`<path class="connector ${cls}" d="M${x},${y} L${a},${b}"/>`;
 function flow(labels,label='Concept flow') {
@@ -30,10 +30,21 @@ function navigation(){
 }
 
 function conceptMap(){
- const positions=[[20,46],[280,46],[20,202],[280,202],[540,202],[800,202]];
- const map=lectures.map((l,i)=>({l,x:positions[i][0],y:positions[i][1]}));
- const node=({l,x,y})=>`<a href="#lecture/${l.id}" class="map-node ${l.color}" aria-label="Lecture ${l.id}: ${l.title}"><rect x="${x}" y="${y}" width="190" height="76" rx="9"/><text class="map-kicker" x="${x+16}" y="${y+23}">LECTURE ${l.id}</text><text class="map-title" x="${x+16}" y="${y+49}">${l.id===24?'GUI components':l.id===25?'Events & the EDT':l.short}</text><text x="${x+168}" y="${y+24}" class="map-arrow">↗</text></a>`;
- return svg(`<defs><marker id="map-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6" class="arrow-fill"/></marker></defs><g class="map-lines"><path d="M210 84 H280"/><path d="M115 122 V202"/><path d="M210 240 H280"/><path d="M470 240 H540"/><path d="M730 240 H800"/><path d="M375 122 V170 H635 V202" class="dashed"/></g><g class="map-labels"><text x="245" y="73" text-anchor="middle">extend</text><text x="128" y="167">represent</text><text x="245" y="228" text-anchor="middle">events</text><text x="505" y="228" text-anchor="middle">threads</text><text x="765" y="228" text-anchor="middle">coordinate</text><text x="505" y="159" text-anchor="middle">long work leaves the EDT</text></g>${map.map(node).join('')}`,'Concept map: graph traversals lead to shortest paths; GUI components lead to events and the EDT, then concurrency and synchronization. Long shortest-path computations connect to concurrency.','0 0 1010 312');
+ const label='Concept map: graph traversals lead to shortest paths; GUI components lead to events and the EDT, then concurrency and synchronization. Long shortest-path computations connect to concurrency.';
+ function map(layout,viewBox,w,h,positions,connections,labels){
+  const marker=`map-arrow-${layout}`;
+  const links=lectures.map((l,i)=>{
+   const [x,y]=positions[i];
+   return `<a href="#lecture/${l.id}" class="map-node ${l.color}" aria-label="Lecture ${l.id}: ${l.title}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9"/><text class="map-kicker" x="${x+10}" y="${y+20}">LECTURE ${l.id}</text><text class="map-title" x="${x+10}" y="${y+h-15}">${l.id===24?'GUI components':l.id===25?'Events &amp; the EDT':l.short}</text><text x="${x+w-22}" y="${y+21}" class="map-arrow">↗</text></a>`;
+  }).join('');
+  return `<div class="map-${layout}">${svg(`<defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6" class="arrow-fill"/></marker></defs><g class="map-lines" style="--map-marker:url(#${marker})">${connections.map(([d,cls=''])=>`<path class="${cls}" d="${d}"/>`).join('')}</g><g class="map-labels">${labels.map(([x,y,text])=>`<text x="${x}" y="${y}" text-anchor="middle">${text}</text>`).join('')}</g>${links}`,label,viewBox,'group')}</div>`;
+ }
+ return map('wide','0 0 1010 312',190,76,[[20,46],[280,46],[20,202],[280,202],[540,202],[800,202]],
+  [['M210 84 H280'],['M115 122 V202'],['M210 240 H280'],['M470 240 H540'],['M730 240 H800'],['M375 122 V170 H635 V202','dashed']],
+  [[245,73,'extend'],[144,167,'represent'],[245,228,'events'],[505,228,'threads'],[765,228,'coordinate'],[505,159,'long work leaves the EDT']])
+ +map('compact','0 0 320 273',124,51,[[2,5],[164,5],[2,101],[164,101],[164,201],[2,201]],
+  [['M126 30 H164'],['M64 56 V101'],['M126 126 H164'],['M226 152 V201'],['M164 226 H126'],['M288 30 H314 V226 H288','dashed']],
+  [[145,21,'extend'],[34,83,'represent'],[145,117,'events'],[202,181,'threads'],[145,265,'coordinate'],[284,174,'long work'],[284,186,'off EDT']]);
 }
 function miniDiagram(id){
  if(id===22||id===23) return svg(`<path class="connector" d="M25 60 85 25 150 60 85 98 25 60 85 25 85 98"/>${[[25,60],[85,25],[150,60],[85,98]].map(([x,y],i)=>`<circle class="mini-node n${i}" cx="${x}" cy="${y}" r="10"/>`).join('')}${id===23?'<text x="113" y="33">4</text><text x="115" y="96">2</text>':''}`,'Graph connections','0 0 180 120');
@@ -48,18 +59,19 @@ function home(){
  updateProgress();
 }
 
-function graphDiagram(state,isWeighted=false){
- const pos={s:[52,155],a:[216,65],c:[216,245],b:[414,65],d:[414,245],t:[585,155]};
+function graphDiagram(state,isWeighted,compact=false){
+ const pos=compact?{s:[148,56],a:[65,159],c:[231,159],b:[65,289],d:[231,289],t:[148,390]}:{s:[52,155],a:[216,65],c:[216,245],b:[414,65],d:[414,245],t:[585,155]};
+ const marker=compact?'graph-arrow-compact':'graph-arrow';
  let edges='',labels='';
  const graph=isWeighted?weighted:Object.fromEntries(Object.entries(adjacency).map(([k,vs])=>[k,vs.map(v=>[v,null])]));
  for(const [from,es]of Object.entries(graph)) for(const[to,weight]of es){
   const [x,y]=pos[from],[a,b]=pos[to],len=Math.hypot(a-x,b-y),ux=(a-x)/len,uy=(b-y)/len;
   const active=state.edge?.[0]===from&&state.edge?.[1]===to;
   const parent=isWeighted&&state.prev[to]===from;
-  edges+=`<path class="graph-edge ${active?'active-edge':''} ${parent?'parent-edge':''}" d="M${x+ux*25} ${y+uy*25} L${a-ux*29} ${b-uy*29}" marker-end="url(#graph-arrow)"/>`;
+  edges+=`<path class="graph-edge ${active?'active-edge':''} ${parent?'parent-edge':''}" d="M${x+ux*25} ${y+uy*25} L${a-ux*29} ${b-uy*29}" marker-end="url(#${marker})"/>`;
   if(isWeighted){const fraction=(from==='a'&&to==='d')||(from==='c'&&to==='b')?0.3:0.5;const mx=x+(a-x)*fraction+uy*12,my=y+(b-y)*fraction-ux*12;labels+=`<rect class="weight-bg" x="${mx-11}" y="${my-13}" width="22" height="23" rx="5"/><text class="weight" x="${mx}" y="${my+4}" text-anchor="middle">${weight}</text>`}
  }
- return svg(`<defs><marker id="graph-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6" class="graph-arrow"/></marker></defs>${edges}${labels}${nodes.map(v=>{const[x,y]=pos[v];const status=state.current===v?'visiting':state.settled.includes(v)?'settled':state.discovered.includes(v)?'frontier':'far';return `<g class="graph-node ${status}"><circle cx="${x}" cy="${y}" r="24"/><text x="${x}" y="${y+6}" text-anchor="middle">${v}</text>${isWeighted?`<text class="node-distance" x="${x}" y="${y<100?y-41:y+44}" text-anchor="middle">d = ${state.distance[v]??'∞'}</text>`:''}</g>`}).join('')}`,'Directed graph, source s. Vertex colors show current traversal status.','0 0 640 320');
+ return svg(`<defs><marker id="${marker}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6" class="graph-arrow"/></marker></defs>${edges}${labels}${nodes.map(v=>{const[x,y]=pos[v];const status=state.current===v?'visiting':state.settled.includes(v)?'settled':state.discovered.includes(v)?'frontier':'far';return `<g class="graph-node ${status}"><circle cx="${x}" cy="${y}" r="24"/><text x="${x}" y="${y+6}" text-anchor="middle">${v}</text>${isWeighted?`<text class="node-distance" x="${x}" y="${compact?(v==='s'||v==='a'||v==='c'?y-32:y+37):(y<100?y-41:y+44)}" text-anchor="middle">d = ${state.distance[v]??'∞'}</text>`:''}</g>`}).join('')}`,'Directed graph, source s. Vertex colors show current traversal status.',compact?'0 0 296 444':'0 0 640 320');
 }
 function playerControls(){return `<div class="player-controls"><button data-action="reset" class="icon-button" aria-label="Reset animation" title="Reset">↺</button><button data-action="back" aria-label="Previous step">← Back</button><button data-action="play" class="button primary">▶ Play</button><button data-action="next" aria-label="Next step">Next →</button><span class="step-count"></span><label class="speed">Speed <select aria-label="Animation speed"><option value="1200">1×</option><option value="600">2×</option><option value="2400">0.5×</option></select></label></div>`}
 function player(root,getFrames,draw){
@@ -74,7 +86,7 @@ function graphLab(id){
  const root=$('#lab');let mode='bfs';
  root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">INTERACTIVE TRACE</span><h3>${id===22?'Same graph. Different journeys.':'The shortest path, one update at a time.'}</h3></div>${id===22?'<div class="segmented"><button class="selected" data-mode="bfs" aria-pressed="true">BFS · Queue</button><button data-mode="dfs" aria-pressed="false">DFS · Stack</button></div>':'<span class="small muted">Lecture 23 example · non-negative weights</span>'}</div><div class="graph-layout"><div><div id="graph"></div><div class="graph-legend"><span><i class="legend-dot far"></i>Undiscovered${id===23?' / far-off':''}</span><span><i class="legend-dot frontier"></i>Frontier</span><span><i class="legend-dot visiting"></i>Visiting</span><span><i class="legend-dot settled"></i>Settled</span></div></div><div class="state-panel" id="state"></div></div><div class="trace-message" aria-live="polite"></div>${playerControls()}<div class="invariant"><span>${id===23?'LOOP INVARIANT':'TRAVERSAL INVARIANT'}</span><p id="invariant-text"></p></div>`;
  const controller=player(root,()=>id===23?dijkstraSnapshots():traversalSnapshots(mode),s=>{
-  $('#graph').innerHTML=graphDiagram(s,id===23);$('.trace-message',root).textContent=s.message;
+  $('#graph').innerHTML=`<div class="graph-wide">${graphDiagram(s,id===23)}</div><div class="graph-compact">${graphDiagram(s,id===23,true)}</div>`;$('.trace-message',root).textContent=s.message;
   $('#state').innerHTML=id===23?`<div class="state-title">DISTANCE TABLE · discovered map</div><table class="distance-table"><thead><tr><th>v</th><th>d(s,v)</th><th>prev</th></tr></thead><tbody>${nodes.map(v=>`<tr class="${s.current===v?'current-row':!s.discovered.includes(v)?'undiscovered-row':''}"><td>${v}</td><td>${s.distance[v]??'∞'}</td><td>${s.prev[v]??'—'}</td></tr>`).join('')}</tbody></table><div class="state-title">FRONTIER · PRIORITY QUEUE</div><div>${chips(s.frontier.map(v=>`${v}: ${s.distance[v]}`))}</div><div class="state-title">SETTLED</div><div>${chips(s.settled)}</div><div class="state-title">UNDISCOVERED · FAR-OFF</div><div>${chips(nodes.filter(v=>!s.discovered.includes(v)))}</div>`:`<div class="state-title">${mode==='bfs'?'FRONTIER QUEUE · FRONT → BACK':'RUNTIME STACK · BOTTOM → TOP'}</div><div>${chips(s.frontier)}</div><div class="state-title">DISCOVERED SET</div><div>${chips(s.discovered)}</div><div class="state-title">${mode==='dfs'?'VISITATION ORDER · PRE-ACTION':'VISITATION ORDER'}</div><div>${chips(s.visited)}</div><div class="state-title">${mode==='dfs'?'SETTLEMENT ORDER · POST-ACTION':'SETTLED'}</div><div>${chips(s.settled)}</div>`;
   $('#invariant-text').textContent=id===23?'At the start of each main-loop iteration: every settled vertex has its true shortest distance, and the closest frontier vertex v* satisfies d*(s, v*) = d(s, v*).':mode==='bfs'?'The FIFO frontier queue visits vertices in nondecreasing level order. Mark each vertex discovered when it enters the queue.':'Discovered vertices are never revisited. Active runtime frames form a path from s to the current vertex.';
  });
@@ -222,21 +234,33 @@ function cheatSheet(){
  ['Trace concurrent code','Concurrency = time slicing and/or parallelism.','Threads: own stacks, shared process heap. Capture may alias mutable objects.','start(): new thread; run(): ordinary call.','join(): caller waits for target. sleep(): current thread pauses; not ordering.','Read → add → write is not atomic. Two increments can lose an update.'],
  ['Coordinate shared state','Same shared state → same mutex for all protected accesses.','synchronized instance method locks this; mutex released on exit.','while (!condition) wait(); releases target mutex; reacquires before return.','Change state → notifyAll(); wakees must compete, reacquire, recheck.','Buffer: wait full/empty → update store, index modulo C, size → notifyAll.','0≤size≤C. Operations O(1) after waiting; storage O(C); wait unbounded.','Deadlock: cyclic nested locks. Fix: consistent order or one shared lock.']
  ];
- $('#main').innerHTML=`<div class="page-intro no-print"><div class="eyebrow">THE TAKE-WITH-YOU VERSION</div><h1>One page.<br><em>All the essentials.</em></h1><p>A compact reference, not a substitute for tracing.</p><button id="print" class="button primary">Print / save as PDF ↓</button><span class="print-help">A4 landscape · one page · default scale</span></div><section class="cheat-sheet"><header><div><span class="eyebrow">CORNELL · FALL 2026</span><h2>CS 2110 / Final field notes</h2></div><span>LECTURES 22–27<br>WEDNESDAY, DECEMBER 16</span></header><div class="sheet-grid">${summaries.map(([title,...bullets],i)=>`<article><h3><span>${i+22}</span>${title}</h3><div class="sheet-diagram">${i===0?flow(['discover','visit','settle']):i===1?flow(['min d','relax','settle']):i===2?flow(['view: click','controller','model: move']):i===3?flow(['event','listener','handler']):i===4?flow(['read','add','write']):flow(['lock','while / wait','notifyAll'])}</div><ul>${bullets.map(x=>`<li>${escape(x)}</li>`).join('')}</ul></article>`).join('')}</div><div class="sheet-footer">V = vertices, E = edges, C = capacity · Reachable-subgraph bounds · Unofficial revision aid · Based on course lecture notes & discussions 12–13</div></section>`;$('#print').addEventListener('click',()=>window.print());
+ $('#main').innerHTML=`<div class="page-intro no-print"><div class="eyebrow">THE TAKE-WITH-YOU VERSION</div><h1>One page.<br><em>All the essentials.</em></h1><p>A compact reference, not a substitute for tracing.</p><button id="print" class="button primary">Print / save as PDF ↓</button><span class="print-help">Letter or A4 · landscape · one page</span></div><section class="cheat-sheet"><header><div><span class="eyebrow">CORNELL · FALL 2026</span><h2>CS 2110 / Final field notes</h2></div><span>LECTURES 22–27<br>WEDNESDAY, DECEMBER 16</span></header><div class="sheet-grid">${summaries.map(([title,...bullets],i)=>`<article><h3><span>${i+22}</span>${title}</h3><div class="sheet-diagram">${i===0?flow(['discover','visit','settle']):i===1?flow(['min d','relax','settle']):i===2?flow(['view: click','controller','model: move']):i===3?flow(['event','listener','handler']):i===4?flow(['read','add','write']):flow(['lock','while / wait','notifyAll'])}</div><ul>${bullets.map(x=>`<li>${escape(x)}</li>`).join('')}</ul></article>`).join('')}</div><div class="sheet-footer">V = vertices, E = edges, C = capacity · Reachable-subgraph bounds · Unofficial revision aid · Based on course lecture notes & discussions 12–13</div></section>`;$('#print').addEventListener('click',()=>window.print());
 }
 function sourcesPage(){
  $('#main').innerHTML=`<div class="page-intro"><div class="eyebrow">READ THE ORIGINALS</div><h1>Built from<br><em>your course.</em></h1><p>Cornell CS 2110 · Fall 2026 · Lectures 22–27 only.</p></div><div class="sources-list">${lectures.map(l=>`<article><span class="nav-number">${l.id}</span><div><h3>${l.title}</h3><div class="source-links">${linksFor(l.id)}</div></div></article>`).join('')}<article><span class="nav-number">D12</span><div><h3>Lights Out · Swing & events</h3><div class="source-links"><a href="${course}discussions/dis12">Handout ↗</a><a href="${course}discussions/dis12-solution.zip">Solution Java ↓</a></div></div></article><article><span class="nav-number">D13</span><div><h3>Synchronized buffers</h3><div class="source-links"><a href="${course}discussions/dis13/">Handout ↗</a><a href="${course}discussions/dis13/solutions/">Solutions ↗</a></div></div></article></div><div class="source-note">Java excerpts are labeled and attributed to the course release archives. Diagrams, traces, practice questions, and derived GUI costs are study aids. The bounded-buffer snippet is explicitly labeled as adapted. No A6 implementation or material outside the requested lectures is included.</div>`;
 }
 function notFound(){ $('#main').innerHTML='<div class="page-intro"><h1>A wrong turn.</h1><p>This page is not in the revision map.</p><a class="button primary" href="#home">Back to overview →</a></div>' }
 function route(){
+ const focusContent=$('#menu-toggle').getAttribute('aria-expanded')==='true'&&$('#nav').contains(document.activeElement);
+ setMenu(false);
  cleanup();cleanup=()=>{};const [page,raw]=(location.hash.slice(1)||'home').split('/');const id=Number(raw);
  document.body.classList.toggle('sheet-page',page==='sheet');
  const title=page==='lecture'?lectures.find(l=>l.id===id)?.title:({home:'Overview',practice:'Practice questions',sheet:'Cheat sheet',sources:'Sources'})[page];
  $('#breadcrumb').innerHTML=`CS 2110 <span>/</span> ${escape(title||'Not found')}`;document.title=`${title||'Not found'} · CS 2110 revision lab`;
  $('#nav').querySelectorAll('a').forEach(a=>{const active=a.dataset.page===(page==='lecture'?`lecture/${id}`:page);a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  if(page==='home')home();else if(page==='lecture')lecturePage(id);else if(page==='practice')practicePage(id||22);else if(page==='sheet')cheatSheet();else if(page==='sources')sourcesPage();else notFound();
- updateProgress();window.scrollTo(0,0);
+ if(page==='lecture'&&$('#lab'))$('.lab-top').insertAdjacentHTML('afterend','<p class="diagram-hint">Swipe wide diagrams to see the full trace ↔</p>');
+ updateProgress();if(focusContent)$('#main').focus({preventScroll:true});window.scrollTo(0,0);
 }
+function setMenu(open){$('#menu-toggle').setAttribute('aria-expanded',String(open))}
+$('#menu-toggle').addEventListener('click',e=>setMenu(e.currentTarget.getAttribute('aria-expanded')==='false'));
+$('.sidebar').addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('#menu-toggle').getAttribute('aria-expanded')==='true'){setMenu(false);$('#menu-toggle').focus()}
+});
+$('#nav').addEventListener('click',e=>{
+ const link=e.target.closest('a');
+ if(link?.hash===location.hash&&$('#menu-toggle').getAttribute('aria-expanded')==='true'){setMenu(false);$('#main').focus()}
+});
 function themeLabel(){const dark=document.documentElement.dataset.theme==='dark';$('#theme').setAttribute('aria-label',`Switch to ${dark?'light':'dark'} mode`);$('#theme').textContent=dark?'☀':'◐'}
 $('#theme').addEventListener('click',()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('2110-theme',document.documentElement.dataset.theme)}catch{}themeLabel()});
 $('.skip').addEventListener('click',e=>{e.preventDefault();$('#main').focus();$('#main').scrollIntoView()});

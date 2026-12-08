@@ -46,6 +46,20 @@ function verifyMobile() {
     await changed;
     check(!visible(nav) && nav.querySelector('[aria-current="page"]').hash === '#lecture/23', 'Navigation should update the active link and close the menu');
     check(visible(document.querySelector('.graph-compact svg')) && !visible(document.querySelector('.graph-wide svg')), 'Phone graph should use the compact diagram');
+    for (const [id, diagram, actions] of [
+      [26, '#race-diagram', ['[data-action=next]', '[data-action=reset]']],
+      [27, '#buffer-diagram', ['#produce', '#consume']]
+    ]) {
+      await navigate(`lecture/${id}`);
+      const scroller = document.querySelector(`${diagram} .diagram-scroll`);
+      scroller.scrollLeft = 120;
+      check(scroller.scrollLeft === 120, `Lecture ${id} diagram should scroll`);
+      for (const action of actions) {
+        document.querySelector(action).click();
+        check(document.querySelector(`${diagram} .diagram-scroll`) === scroller && scroller.scrollLeft === 120,
+          `Lecture ${id} should retain scroll after ${action}`);
+      }
+    }
   })();
 }
 

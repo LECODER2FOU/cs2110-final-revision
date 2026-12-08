@@ -1,4 +1,4 @@
-import {lectures, practice, course} from './content.js';
+import {lectures, practice, course, ticTacToeClick} from './content.js';
 import {sourceCode} from './sources.js';
 import {nodes,adjacency,weighted,traversalSnapshots,dijkstraSnapshots,raceFrames,createBuffer,bufferAction} from './algorithms.js';
 
@@ -37,7 +37,7 @@ function conceptMap(){
 }
 function miniDiagram(id){
  if(id===22||id===23) return svg(`<path class="connector" d="M25 60 85 25 150 60 85 98 25 60 85 25 85 98"/>${[[25,60],[85,25],[150,60],[85,98]].map(([x,y],i)=>`<circle class="mini-node n${i}" cx="${x}" cy="${y}" r="10"/>`).join('')}${id===23?'<text x="113" y="33">4</text><text x="115" y="96">2</text>':''}`,'Graph connections','0 0 180 120');
- if(id===24)return svg(box(56,8,70,25,'JFrame')+line(90,33,90,52)+line(30,52,150,52)+[30,90,150].map((x,i)=>line(x,52,x,65)+box(x-24,65,48,25,['label','panel','button'][i])).join(''),'Swing component tree','0 0 180 110');
+ if(id===24)return svg(box(55,2,70,22,'JFrame')+line(90,24,90,40)+line(30,33,150,33)+[30,90,150].map((x,i)=>line(x,33,x,40)+box(x-24,40,48,22,['label','grid','reset'][i])).join('')+line(90,62,90,78)+box(57,78,66,22,'9 cells'),'Frame contains the label, grid and reset button; the grid contains nine cells.','0 0 180 105');
  if(id===25)return svg([15,69,123].map((x,i)=>box(x,30,43,40,['event','listen','handle'][i])+(i<2?line(x+43,50,x+54,50):'')).join(''),'Event flow','0 0 180 110');
  return svg([30,67].map((y,i)=>`<text x="8" y="${y+15}">T${i+1}</text>`+line(35,y+10,170,y+10)+[0,1,2].map(n=>`<rect class="timeline-block ${id===27?'safe':''}" x="${40+n*43+(i?15:0)}" y="${y}" width="${id===27?28:36}" height="20" rx="3"/>`).join('')).join(''),'Thread timelines','0 0 200 110');
 }
@@ -83,18 +83,69 @@ function graphLab(id){
 
 function guiLab(){
  const root=$('#lab');
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">STRUCTURE → VIEW</span><h3>A view is a tree of components.</h3></div></div><div class="two-diagrams"><div><h4>Containment, not inheritance</h4>${svg(box(225,15,150,45,'JFrame')+line(300,60,300,90)+line(100,90,500,90)+[100,300,500].map((x,i)=>line(x,90,x,110)+box(x-75,110,150,45,['JLabel','JPanel','JButton'][i])).join('')+line(300,155,300,190)+box(205,190,190,44,'9 × JButton'),'JFrame contains label, panel, and reset button; the panel contains nine buttons.','0 0 600 255')}<p class="small muted">parent.add(child) establishes containment.</p></div><div><h4>Model → controller → view</h4>${flow(['Model state','Click handler','Widgets'])}<div class="mvc-cards"><span><b>Model</b>symbols, turn, winner</span><span><b>View</b>buttons, label, paint</span><span><b>Controller</b>listeners, move, reset</span></div></div></div><div class="layout-pair"><div><h4>BorderLayout <small>JFrame default</small></h4>${svg(box(10,8,280,35,'NORTH · turn label')+box(10,49,46,105,'WEST')+box(62,49,176,105,'CENTER · grid','highlight')+box(244,49,46,105,'EAST')+box(10,160,280,35,'SOUTH · reset'),'BorderLayout has five regions','0 0 300 205')}</div><div><h4>GridLayout(3,3) <small>equal-sized cells</small></h4>${svg(Array.from({length:9},(_,i)=>box(15+i%3*92,8+Math.floor(i/3)*63,84,55,String(i),'highlight')).join(''),'GridLayout fills equal cells in row-major order, zero through eight.','0 0 300 205')}</div></div><div class="invariant"><span>THE PAINT CYCLE</span>${flow(['state changes','repaint()','EDT schedules','paintComponent(g)'])}<p>super.paintComponent(g) first. Coordinates start at the upper-left.</p></div>`;
+ root.classList.add('swing-lab');
+ const tree=svg(
+  box(92,4,176,32,'TicTacToeGraphical')+
+  line(180,36,180,51)+box(92,51,176,32,'content pane')+
+  line(180,83,180,98)+line(46,98,314,98)+
+  [46,180,314].map((x,i)=>line(x,98,x,113)+box(x-(i===1?66:44),113,i===1?132:88,32,['JLabel','TicTacToeGrid','JButton'][i])).join('')+
+  line(180,145,180,160)+box(104,160,152,32,'9 × TicTacToeCell'),
+  'Simplified containment: the frame’s content pane holds the turn label, grid panel and reset button. The grid holds nine TicTacToeCell buttons.','0 0 360 196');
+ const border=svg(
+  box(5,4,350,32,'NORTH · turn label','highlight')+
+  box(5,42,56,94,'WEST','unused-region')+box(67,42,226,94,'CENTER · grid','highlight')+
+  box(299,42,56,94,'EAST','unused-region')+box(5,142,350,32,'SOUTH · reset','highlight'),
+  'BorderLayout has five regions. Tic-Tac-Toe uses North, Center and South; West and East are empty and take no space.','0 0 360 178');
+ const grid=svg(Array.from({length:9},(_,i)=>box(66+i%3*78,4+Math.floor(i/3)*58,72,52,`(${Math.floor(i/3)}, ${i%3})`,'highlight')).join(''),
+  'GridLayout gives nine components equal space, added from (0, 0) through (2, 2) in row-major order.','0 0 360 178');
+ root.innerHTML=`
+  <div class="lab-top"><div><span class="eyebrow">STRUCTURE → VIEW</span><h3>A view is a tree of components.</h3></div></div>
+  <div class="two-diagrams">
+   <div><h4>Containment, not inheritance</h4>${tree}<p class="small muted">The frame’s add() forwards to its content pane.</p></div>
+   <div><h4>Model, view, controller</h4>
+    ${svg(box(3,10,98,35,'View: click')+'<text x="111" y="32">→</text>'+box(133,10,94,35,'Controller')+'<text x="235" y="32">→</text>'+box(257,10,100,35,'Model: move')+line(180,45,180,65)+box(117,65,126,35,'View: show move'),'A click in the view triggers controller logic that updates the model and the view.','0 0 360 104')}
+    <div class="mvc-cards"><span><b>Model</b>symbols, turn, winner</span><span><b>View</b>buttons, label, paint</span><span><b>Controller</b>listeners, move, reset</span></div>
+   </div>
+  </div>
+  <div class="layout-pair">
+   <div><h4>BorderLayout <small>content pane default</small></h4>${border}<p class="small muted">Empty regions take no space; CENTER fills what remains.</p></div>
+   <div><h4>GridLayout(3, 3, 10, 10) <small>grid panel</small></h4>${grid}<p class="small muted">Equal cells · row-major order · 10 px gaps in both directions.</p></div>
+  </div>
+  <div class="invariant"><span>THE PAINT CYCLE</span><ol class="swing-flow"><li>Change state</li><li>Request repaint()</li><li>Swing calls paintComponent(g) on the EDT</li></ol><p>Call super.paintComponent(g) first. The origin is the upper-left.</p></div>`;
 }
 
 function eventLab(){
  const root=$('#lab');let step=0;
- const steps=[['Click → ActionEvent','The button is the event source. The event enters Swing’s queue.'],['EDT → listener','Swing invokes the registered ActionListener.'],['Handler → model','The handler processes the move and changes the model.'],['Model → observers','firePropertyChange("Turn", old, new) notifies the turn-label observer.'],['View → repaint request','Update label, request repaint(), return promptly to the event loop.']];
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">EVENT → LISTENER → HANDLER</span><h3>You register the response. Swing chooses when.</h3></div><button id="event-step" class="button primary">Simulate a click →</button></div><div id="event-flow"></div><div class="trace-message" aria-live="polite"></div><div class="two-diagrams"><div><h4>Main and the EDT</h4>${svg('<text x="10" y="44">main</text><text x="10" y="123">EDT</text>'+line(74,40,190,40)+line(190,40,240,119)+box(82,17,108,44,'invokeLater')+box(240,96,140,44,'create widgets')+line(380,118,398,118)+box(398,96,180,44,'event loop → callbacks'),'Main schedules GUI creation on the EDT, then returns. The EDT constructs widgets and runs the event loop.','0 0 600 168')}</div><div><h4>Keep the EDT moving</h4>${svg('<text x="8" y="39">EDT</text>'+box(65,15,105,40,'click')+box(178,15,235,40,'slow handler')+box(421,15,140,40,'paint waits')+'<text x="8" y="111">EDT</text>'+box(65,87,105,40,'click')+box(178,87,105,40,'return')+box(291,87,105,40,'paint')+'<path class="connector dashed" d="M225 127 V146 H460"/><text x="325" y="164">long work → background thread</text>','A long EDT handler delays painting; a short handler leaves time for later events.','0 0 600 185')}</div></div><div class="invariant"><span>OBSERVER PATTERN</span>${flow(['source','fire property','registered observer','view update'])}<p>ActionListener is functional → lambda. Multi-method listeners → class or adapter.</p></div>`;
+ root.classList.add('swing-lab');
+ const startup=svg(
+  '<text x="4" y="27">main</text><text x="4" y="98">EDT</text>'+
+  box(47,6,114,32,'invokeLater(…)')+'<text x="166" y="27">→</text>'+box(187,6,66,32,'returns')+
+  line(104,38,104,77,'dashed')+'<text x="116" y="62">queues Runnable</text>'+
+  box(47,77,166,32,'build + show GUI')+'<text x="220" y="98">→</text>'+box(244,77,112,32,'event loop'),
+  'Main queues a Runnable and returns without waiting. The EDT runs it to build and show the GUI, then handles events.','0 0 360 114');
+ const busy=svg(
+  '<text x="4" y="14">Slow callback</text><text x="4" y="74">Quick callback</text>'+
+  box(4,20,218,31,'handler keeps EDT busy','highlight')+box(229,20,28,31,'…')+box(264,20,92,31,'next event')+
+  box(4,80,88,31,'handler')+box(99,80,92,31,'next event')+line(191,96,356,96,'dashed'),
+  'Both rows show work on the EDT over time. A slow handler delays the next event, including later input or repainting.','0 0 360 116');
+ root.innerHTML=`
+  <div class="lab-top"><div><span class="eyebrow">EVENT → LISTENER → HANDLER</span><h3>You register the response. Swing chooses when.</h3></div><button id="event-step" class="button primary"></button></div>
+  <ol class="swing-flow event-steps">${ticTacToeClick.map(([label])=>`<li>${label}</li>`).join('')}</ol>
+  <div class="trace-message" aria-live="polite"></div>
+  <p class="small muted">Trace: a move that doesn't end the game. On game over, the handler shows a dialog and resets instead.</p>
+  <div class="two-diagrams">
+   <div><h4>Main and the EDT</h4>${startup}<p class="small muted">main() does not wait for the GUI.</p></div>
+   <div><h4>Keep the EDT moving · time →</h4>${busy}<p class="small muted">Long work off the EDT; widget updates stay on it.</p></div>
+  </div>
+  <div class="invariant"><span>DISCUSSION 12 · SAME OBSERVER PATTERN</span><ol class="swing-flow"><li>LightGrid.setNumClicks()</li><li>"Clicks" property change</li><li>Listener updates clicksLabel</li></ol></div>`;
+ const stages=root.querySelectorAll('.event-steps li');
+ const button=$('#event-step',root);
  function render(){
-  $('#event-flow').innerHTML=svg(steps.map((s,i)=>box(8+i*126,30,112,65,['Event','Listener','Handler','Property','View'][i],i===step?'highlight':'')+(i<4?line(120+i*126,62,134+i*126,62):'')).join(''),'A click travels through listener, handler, property change, and view update.','0 0 640 125');
-  $('.trace-message',root).textContent=steps[step].join(' · ');$('#event-step').textContent=step===4?'New click ↺':step===0?'Dispatch event →':'Next stage →';
+  stages.forEach((stage,i)=>{if(i===step)stage.setAttribute('aria-current','step');else stage.removeAttribute('aria-current')});
+  $('.trace-message',root).textContent=ticTacToeClick[step][1];
+  button.textContent=step===0?'Simulate a click →':step===ticTacToeClick.length-1?'Reset trace ↺':'Next stage →';
  }
- $('#event-step').addEventListener('click',()=>{step=(step+1)%5;render()});render();
+ button.addEventListener('click',()=>{step=(step+1)%ticTacToeClick.length;render()});render();
 }
 
 function raceLab(){
@@ -123,7 +174,7 @@ function lecturePage(id){
  $('#main').innerHTML=`<div class="page-intro ${l.color}"><div class="eyebrow">LECTURE ${id} <span> / </span> ${l.group.toUpperCase()}</div><h1>${l.title}<span class="heading-period">.</span></h1><p>${l.subtitle}</p><div class="source-links">${linksFor(id)}</div></div><section class="key-ideas"><div class="section-heading"><h2>The essentials</h2><span class="eyebrow">FOUR IDEAS TO KEEP</span></div><div class="ideas-grid">${l.ideas.map(([title,body],i)=>`<article><span class="idea-number">0${i+1}</span><h3>${title}</h3><p>${body}</p></article>`).join('')}</div></section><section id="lab" class="lab-card"></section><div class="lecture-bottom-grid"><section><div class="section-heading"><h2>Read the Java</h2><span class="eyebrow">FROM THE COURSE</span></div><div class="code-tabs" id="code-tabs"></div><div class="code-card"><div class="code-header"><span id="code-title"></span><a id="code-source" target="_blank" rel="noreferrer">Original source ↗</a></div><pre><code id="code-content"></code></pre><p id="code-note" class="small"></p></div></section><section class="trap-section"><span class="eyebrow">DON’T FALL FOR IT</span><h2>Common exam traps</h2>${l.traps.map((t,i)=>`<div class="trap"><span>0${i+1}</span><p>${t}</p></div>`).join('')}</section></div><section class="complexity"><div class="section-heading"><h2>The cost of doing it</h2><span class="eyebrow">TIME & SPACE</span></div><div class="table-scroll"><table><thead><tr><th>Operation / assumption</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody>${l.complexity.map(row=>`<tr>${row.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="small muted">${l.complexityNote}</p>${l.extra?`<p class="source-note">${l.extra}</p>`:''}</section><div class="page-next"><a class="button" href="#practice/${id}">Practice lecture ${id} →</a><a class="text-link" href="#${id<27?`lecture/${id+1}`:'sheet'}">${id<27?'Next lecture':'Open cheat sheet'} →</a></div>`;
  if(id===22||id===23)graphLab(id);else if(id===24)guiLab();else if(id===25)eventLab();else if(id===26)raceLab();else bufferLab();
  // Concise verbatim release excerpts, with a separately labeled discussion adaptation.
- const codes={22:[['DFS traversal','22/Traversals.java'],['BFS traversal','22/BFS.java']],23:[['Dijkstra','23/DijkstraDemo.java']],24:[['Initialize on the EDT','24/TicTacToeGraphical.java'],['Update & paint','24/TicTacToeCell.java']],25:[['Register listeners','25/TicTacToeGraphical.java'],['Handle a click','25/TicTacToeGrid.java']],26:[['Race condition','26/RaceConditionDemo.java'],['run / start','26/TwoThreadsDemo.java'],['sleep / join','26/SleepJoinDemo.java']],27:[['Guard a condition','27/KitchenSimulation.java'],['Bounded buffer','buffer']]};
+ const codes={22:[['DFS traversal','22/Traversals.java'],['BFS traversal','22/BFS.java']],23:[['Dijkstra','23/DijkstraDemo.java']],24:[['Build the frame','24/TicTacToeGraphical#constructor'],['Initialize on the EDT','24/TicTacToeGraphical.java'],['Update & paint','24/TicTacToeCell.java']],25:[['Register listeners','25/TicTacToeGraphical.java'],['Handle a click','25/TicTacToeGrid.java']],26:[['Race condition','26/RaceConditionDemo.java'],['run / start','26/TwoThreadsDemo.java'],['sleep / join','26/SleepJoinDemo.java']],27:[['Guard a condition','27/KitchenSimulation.java'],['Bounded buffer','buffer']]};
  const bufferCode=`// Discussion 13 pattern (adapted from the handout).
 // Inside ConcurrentRingBuffer<T>; all state guarded by this.
 public synchronized void enqueue(T x) throws InterruptedException {
@@ -166,12 +217,12 @@ function cheatSheet(){
  const summaries=[
  ['Explore the graph','DFS: recurse deeply; backtrack. pre = visitation, post = settlement.','BFS: FIFO frontier; discovered on enqueue. Visits by level.','Discovered set prevents cycles. Source search covers reachable vertices.','Time O(V+E), extra space O(V); expected O(1) hashing.'],
  ['Find the shortest path','BFS: level = shortest unweighted distance; save prev on discovery.','Dijkstra: non-negative weights; remove minimum frontier distance.','Relax: if d(v)+w(v,u)<d(u), update d, prev, PQ priority.','Settled d is final; frontier minimum is safe to settle. Trace prev backward.','Heap+map: O((V+E) log V) time, O(V) extra; demo updates are linear.'],
- ['Assemble the view','Model = state; view = widgets; controller = response logic.','Containment: JFrame → JLabel, JPanel, JButton; JPanel → cells.','BorderLayout: N/S/E/W/C. GridLayout: equal cells, row-major.','invokeLater: build on EDT. add children → pack() → setVisible(true).','paintComponent(g): super first. State change → repaint(), not direct paint.'],
+ ['Assemble the view','Model = state; view = widgets; controller = response logic.','Content pane → label, grid panel, reset button; grid panel → cells.','BorderLayout: N/S/E/W/C. GridLayout: equal cells, row-major.','invokeLater: build on EDT. add children → pack() → setVisible(true).','paintComponent(g): super first. State change → repaint(), not direct paint.'],
  ['Respond to events','Source → event → registered listener → handler → model/view.','addActionListener registers; actionPerformed runs on an event.','ActionListener is functional → lambda. e.getSource() identifies source.','firePropertyChange(name,old,new) → PropertyChangeListener.','EDT handles widgets and listeners. Keep handlers quick; long work off EDT.'],
  ['Trace concurrent code','Concurrency = time slicing and/or parallelism.','Threads: own stacks, shared process heap. Capture may alias mutable objects.','start(): new thread; run(): ordinary call.','join(): caller waits for target. sleep(): current thread pauses; not ordering.','Read → add → write is not atomic. Two increments can lose an update.'],
  ['Coordinate shared state','Same shared state → same mutex for all protected accesses.','synchronized instance method locks this; mutex released on exit.','while (!condition) wait(); releases target mutex; reacquires before return.','Change state → notifyAll(); wakees must compete, reacquire, recheck.','Buffer: wait full/empty → update store, index modulo C, size → notifyAll.','0≤size≤C. Operations O(1) after waiting; storage O(C); wait unbounded.','Deadlock: cyclic nested locks. Fix: consistent order or one shared lock.']
  ];
- $('#main').innerHTML=`<div class="page-intro no-print"><div class="eyebrow">THE TAKE-WITH-YOU VERSION</div><h1>One page.<br><em>All the essentials.</em></h1><p>A compact reference, not a substitute for tracing.</p><button id="print" class="button primary">Print / save as PDF ↓</button><span class="print-help">A4 landscape · one page · default scale</span></div><section class="cheat-sheet"><header><div><span class="eyebrow">CORNELL · FALL 2026</span><h2>CS 2110 / Final field notes</h2></div><span>LECTURES 22–27<br>WEDNESDAY, DECEMBER 16</span></header><div class="sheet-grid">${summaries.map(([title,...bullets],i)=>`<article><h3><span>${i+22}</span>${title}</h3><div class="sheet-diagram">${i===0?flow(['discover','visit','settle']):i===1?flow(['min d','relax','settle']):i===2?flow(['model','controller','view']):i===3?flow(['event','listener','handler']):i===4?flow(['read','add','write']):flow(['lock','while / wait','notifyAll'])}</div><ul>${bullets.map(x=>`<li>${escape(x)}</li>`).join('')}</ul></article>`).join('')}</div><div class="sheet-footer">V = vertices, E = edges, C = capacity · Reachable-subgraph bounds · Unofficial revision aid · Based on course lecture notes & discussions 12–13</div></section>`;$('#print').addEventListener('click',()=>window.print());
+ $('#main').innerHTML=`<div class="page-intro no-print"><div class="eyebrow">THE TAKE-WITH-YOU VERSION</div><h1>One page.<br><em>All the essentials.</em></h1><p>A compact reference, not a substitute for tracing.</p><button id="print" class="button primary">Print / save as PDF ↓</button><span class="print-help">A4 landscape · one page · default scale</span></div><section class="cheat-sheet"><header><div><span class="eyebrow">CORNELL · FALL 2026</span><h2>CS 2110 / Final field notes</h2></div><span>LECTURES 22–27<br>WEDNESDAY, DECEMBER 16</span></header><div class="sheet-grid">${summaries.map(([title,...bullets],i)=>`<article><h3><span>${i+22}</span>${title}</h3><div class="sheet-diagram">${i===0?flow(['discover','visit','settle']):i===1?flow(['min d','relax','settle']):i===2?flow(['view: click','controller','model: move']):i===3?flow(['event','listener','handler']):i===4?flow(['read','add','write']):flow(['lock','while / wait','notifyAll'])}</div><ul>${bullets.map(x=>`<li>${escape(x)}</li>`).join('')}</ul></article>`).join('')}</div><div class="sheet-footer">V = vertices, E = edges, C = capacity · Reachable-subgraph bounds · Unofficial revision aid · Based on course lecture notes & discussions 12–13</div></section>`;$('#print').addEventListener('click',()=>window.print());
 }
 function sourcesPage(){
  $('#main').innerHTML=`<div class="page-intro"><div class="eyebrow">READ THE ORIGINALS</div><h1>Built from<br><em>your course.</em></h1><p>Cornell CS 2110 · Fall 2026 · Lectures 22–27 only.</p></div><div class="sources-list">${lectures.map(l=>`<article><span class="nav-number">${l.id}</span><div><h3>${l.title}</h3><div class="source-links">${linksFor(l.id)}</div></div></article>`).join('')}<article><span class="nav-number">D12</span><div><h3>Lights Out · Swing & events</h3><div class="source-links"><a href="${course}discussions/dis12">Handout ↗</a><a href="${course}discussions/dis12-solution.zip">Solution Java ↓</a></div></div></article><article><span class="nav-number">D13</span><div><h3>Synchronized buffers</h3><div class="source-links"><a href="${course}discussions/dis13/">Handout ↗</a><a href="${course}discussions/dis13/solutions/">Solutions ↗</a></div></div></article></div><div class="source-note">Java excerpts are labeled and attributed to the course release archives. Diagrams, traces, practice questions, and derived GUI costs are study aids. The bounded-buffer snippet is explicitly labeled as adapted. No A6 implementation or material outside the requested lectures is included.</div>`;

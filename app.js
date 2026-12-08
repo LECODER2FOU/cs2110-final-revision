@@ -188,4 +188,5 @@ function route(){
 }
 function themeLabel(){const dark=document.documentElement.dataset.theme==='dark';$('#theme').setAttribute('aria-label',`Switch to ${dark?'light':'dark'} mode`);$('#theme').textContent=dark?'☀':'◐'}
 $('#theme').addEventListener('click',()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('2110-theme',document.documentElement.dataset.theme)}catch{}themeLabel()});
+$('.skip').addEventListener('click',e=>{e.preventDefault();$('#main').focus();$('#main').scrollIntoView()});
 navigation();themeLabel();window.addEventListener('hashchange',route);route();

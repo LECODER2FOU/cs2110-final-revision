@@ -15,6 +15,19 @@ function verifyMobile() {
   const nav = document.querySelector('#nav');
   const toggle = document.querySelector('#menu-toggle');
   const visible = el => el.getClientRects().length > 0;
+  const checkDiagrams = route => {
+    for (const svg of document.querySelectorAll('main svg')) {
+      if (!visible(svg)) continue;
+      const bounds = svg.getBoundingClientRect();
+      check(bounds.left >= 0 && bounds.right <= innerWidth + 1, `Diagram exceeds viewport: ${route}`);
+      const wrapper = svg.closest('.diagram-scroll');
+      check(wrapper.scrollWidth <= wrapper.clientWidth, `Diagram requires scrolling: ${route}`);
+      for (const label of svg.querySelectorAll('text')) {
+        const text = label.getBoundingClientRect();
+        check(text.left >= bounds.left - 1 && text.right <= bounds.right + 1, `Diagram label exceeds its box: ${route}`);
+      }
+    }
+  };
   const navigate = hash => new Promise(resolve => {
     window.addEventListener('hashchange', resolve, {once:true});
     window.location.hash = hash;
@@ -23,6 +36,7 @@ function verifyMobile() {
   return (async () => {
     check(innerWidth === 375, 'Expected a 375px viewport');
     check(document.documentElement.scrollWidth === innerWidth, 'Home overflows');
+    checkDiagrams('home');
     check(!visible(nav), 'Menu should start closed');
     toggle.click();
     check(visible(nav) && toggle.getAttribute('aria-expanded') === 'true', 'Menu should open');
@@ -38,6 +52,7 @@ function verifyMobile() {
     for (const route of [...routes.slice(1), 'home']) {
       await navigate(route);
       check(document.documentElement.scrollWidth === innerWidth, `Page overflows: ${route}`);
+      checkDiagrams(route);
     }
     check(document.querySelector('[data-topic]').checked, 'Review should persist when revisiting home');
     toggle.click();
@@ -51,13 +66,13 @@ function verifyMobile() {
       [27, '#buffer-diagram', ['#produce', '#consume']]
     ]) {
       await navigate(`lecture/${id}`);
-      const scroller = document.querySelector(`${diagram} .diagram-scroll`);
-      scroller.scrollLeft = 120;
-      check(scroller.scrollLeft === 120, `Lecture ${id} diagram should scroll`);
+      const wrapper = document.querySelector(`${diagram} .diagram-compact .diagram-scroll`);
       for (const action of actions) {
+        const before = wrapper.textContent;
         document.querySelector(action).click();
-        check(document.querySelector(`${diagram} .diagram-scroll`) === scroller && scroller.scrollLeft === 120,
-          `Lecture ${id} should retain scroll after ${action}`);
+        check(document.querySelector(`${diagram} .diagram-compact .diagram-scroll`) === wrapper && wrapper.textContent !== before,
+          `Lecture ${id} should update in place after ${action}`);
+        checkDiagrams(`lecture/${id} after ${action}`);
       }
     }
   })();

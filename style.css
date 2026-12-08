@@ -27,7 +27,7 @@
 @media(max-width:960px){.swing-flow.event-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.swing-lab .layout-pair,.swing-lab .invariant .swing-flow{grid-template-columns:1fr}.swing-flow.event-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
-#menu-toggle,.map-compact,.graph-compact,.diagram-hint{display:none}
+#menu-toggle,.map-compact,.graph-compact,.diagram-compact{display:none}
 .diagram-scroll{display:contents}
 .map-lines path,.connector,.graph-edge{stroke:var(--text-muted)}
 .map-lines path{marker-end:var(--map-marker)}
@@ -48,8 +48,9 @@
  #nav{display:none;grid-column:1/-1;padding:9px 0 0;overflow:visible}
  #menu-toggle[aria-expanded=true]~#nav{display:grid;gap:4px}
  #nav>a{font-size:13px;min-height:44px;white-space:normal}
- .map-wide,.graph-wide{display:none}
+ .map-wide,.graph-wide,.diagram-wide{display:none}
  .map-compact,.graph-compact{display:block;max-width:400px;margin:auto}
+ .diagram-compact{display:block;max-width:420px;margin:auto}
  .map-scroll{overflow:visible}
  .map-scroll svg{min-width:0}
  .map-card .section-heading .small{display:block}
@@ -58,11 +59,7 @@
  .map-compact .map-title{font-size:13px}
  .topic-checks label{font-size:11px;align-items:flex-start}
  .topic-checks input{flex:0 0 14px;width:14px;height:14px}
- .lab-card .diagram-scroll{display:block;overflow-x:auto}
- .lab-card .diagram-scroll svg{min-width:var(--diagram-width)}
- .lab-card .graph-compact svg,.lab-card .layout-pair svg{min-width:0}
- #lab:has(.graph-layout) .diagram-hint{display:none}
- .diagram-hint{display:block;margin:0 0 8px;color:var(--text-muted);font-size:11px}
+ .swing-lab svg text{font-size:15px}
  .layout-pair{grid-template-columns:minmax(0,1fr)}
  .layout-pair svg{max-height:none}
 }

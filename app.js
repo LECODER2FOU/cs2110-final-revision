@@ -11,16 +11,30 @@ const totalReviewed=()=>Object.values(reviewed).filter(Boolean).length;
 const arrow='<span aria-hidden="true">↗</span>';
 const chips=items=>items.length?items.map(x=>`<span class="chip">${escape(x)}</span>`).join(''):'<span class="empty-set">∅</span>';
 const svgImage=(body,label,viewBox,role)=>`<svg viewBox="${viewBox}" role="${role}" aria-label="${escape(label)}">${body}</svg>`;
-const svg=(body,label,viewBox='0 0 640 290',role='img')=>`<div class="diagram-scroll" style="--diagram-width:${viewBox.split(' ')[2]}px">${svgImage(body,label,viewBox,role)}</div>`;
-function redrawDiagram(host,body,label,viewBox){
- if(host.firstElementChild)host.firstElementChild.innerHTML=svgImage(body,label,viewBox,'img');
- else host.innerHTML=svg(body,label,viewBox);
+const svg=(body,label,viewBox='0 0 640 290',role='img')=>`<div class="diagram-scroll">${svgImage(body,label,viewBox,role)}</div>`;
+function redrawDiagram(host,body,label,viewBox,[compactBody,compactViewBox]){
+ if(!host.firstElementChild){
+  host.innerHTML=diagramLayouts(svg(body,label,viewBox),svg(compactBody,label,compactViewBox));
+ }else{
+  $('.diagram-wide .diagram-scroll',host).innerHTML=svgImage(body,label,viewBox,'img');
+  $('.diagram-compact .diagram-scroll',host).innerHTML=svgImage(compactBody,label,compactViewBox,'img');
+ }
 }
 const box=(x,y,w,h,label,cls='')=>`<g class="diagram-box ${cls}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/><text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle">${escape(label)}</text></g>`;
 const line=(x,y,a,b,cls='')=>`<path class="connector ${cls}" d="M${x},${y} L${a},${b}"/>`;
+const diagramLayouts=(wide,compact)=>`<div class="diagram-wide">${wide}</div><div class="diagram-compact">${compact}</div>`;
 function flow(labels,label='Concept flow') {
  const w=600/labels.length;
  return svg(labels.map((l,i)=>box(i*w+5,20,w-25,48,l)+(i<labels.length-1?line((i+1)*w-18,44,(i+1)*w+2,44):'')).join(''),label,'0 0 600 90');
+}
+function compactFlow(labels,label,connector='↓') {
+ return svg(labels.map((text,i)=>{
+  const y=i*53;
+  return box(25,y,250,34,text)+(i<labels.length-1?centered(150,y+48,connector):'');
+ }).join(''),label,`0 0 300 ${labels.length*53-18}`);
+}
+function labFlow(labels,label='Concept flow') {
+ return diagramLayouts(flow(labels,label),compactFlow(labels,label));
 }
 const linksFor=id=>`<a href="${course}lectures/lec${id}/" target="_blank" rel="noreferrer">Lecture notes ${arrow}</a><a href="${course}lectures/lec${id}/lec${id}-slides.pdf" target="_blank" rel="noreferrer">Slides ${arrow}</a><a href="${course}lectures/lec${id}/lec${id}.zip">Java source ↓</a>`;
 
@@ -165,11 +179,50 @@ function eventLab(){
  button.addEventListener('click',()=>{step=(step+1)%ticTacToeClick.length;render()});render();
 }
 
+const centered=(x,y,text)=>`<text x="${x}" y="${y}" text-anchor="middle">${escape(text)}</text>`;
+function compactRace(state,order,actionLabel,status){
+ const rows=order.map((action,i)=>box(action[0]==='A'?25:163,44+i*42,112,34,
+  actionLabel(action)+(state.done.includes(action)?' ✓':''),state.done.at(-1)===action?'highlight':'')).join('');
+ return [centered(80,18,'Thread A')+centered(220,18,'Thread B')+centered(150,31,'time ↓')+
+  line(81,39,81,208)+line(219,39,219,208)+rows+
+  centered(81,228,`A local v = ${state.local.A??'—'}`)+centered(219,228,`B local v = ${state.local.B??'—'}`)+
+  box(65,241,170,35,`Shared a[0] = ${state.value}`,'highlight')+status.map((text,i)=>centered(150,297+i*17,text)).join(''),
+  `0 0 300 ${286+status.length*17}`];
+}
+function compactBuffer(state){
+ return [centered(53,17,'PRODUCER →')+centered(247,17,'→ CONSUMER')+
+  state.store.map((item,i)=>box(7+i*98,29,90,53,item===null?'empty':`item ${item}`,item!==null?'highlight':'')+
+  centered(52+i*98,100,`index ${i}`)).join('')+
+  centered(150,124,`size = ${state.size} / ${state.capacity} · iHead = ${state.head} · iTail = ${state.tail}`),'0 0 300 131'];
+}
+function deadlockDiagram(wide){
+ const label='The chef waits for the dishwasher’s numDirty mutex; the dishwasher waits for the chef’s numClean mutex.';
+ const body=box(34,4,260,38,'Chef holds numClean')+box(34,88,260,38,'Dishwasher holds numDirty')+
+  centered(164,60,'waits for numDirty')+centered(164,80,'↓')+
+  '<path class="connector" d="M164 126 V138 H13 V23 H29"/>'+centered(28,28,'→')+
+  centered(164,152,'waits for numClean');
+ return diagramLayouts(wide,svg(body,label,'0 0 300 162'));
+}
 function raceLab(){
  const root=$('#lab');let locked=false;
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">TWO THREADS · ONE SHARED VALUE</span><h3>A single line is not a single instruction.</h3></div><div class="segmented"><button data-lock="false" class="selected" aria-pressed="true">Race condition</button><button data-lock="true" aria-pressed="false">Same mutex</button></div></div><div id="race-diagram"></div><div class="trace-message" aria-live="polite"></div>${playerControls()}<div class="invariant"><span>SEPARATE STACKS, SHARED HEAP</span>${flow(['Thread A: local v','Shared a[0]','Thread B: local v'],'Each stack holds its own copy of a value read from the shared array.')}<span>ONE CORE: TIME SLICING</span>${flow(['Thread A runs','Thread B runs','Thread A resumes'],'Time slicing: one core alternates between threads.')}<span>TWO CORES: PARALLELISM</span>${svg(box(5,8,280,35,'Core 1: Thread A runs')+box(315,8,280,35,'Core 2: Thread B runs')+'<text x="300" y="66" text-anchor="middle">at the same time</text>','Parallelism: both threads can run at the same time on different cores.','0 0 600 76')}<span>THREAD METHODS</span>${svg(['run(): call on current','start(): run on new thread','sleep(): pause current','join(): wait for target'].map((label,i)=>box(5+i%2*310,8+Math.floor(i/2)*46,280,38,label)).join(''),'run and sleep affect the current thread; start starts another thread and join waits for the target.','0 0 600 100')}</div>`;
+ const parallelLabel='Parallelism: both threads can run at the same time on different cores.';
+ const parallel=diagramLayouts(
+  svg(box(5,8,280,35,'Core 1: Thread A runs')+box(315,8,280,35,'Core 2: Thread B runs')+centered(300,66,'at the same time'),parallelLabel,'0 0 600 76'),
+  svg(box(4,8,140,35,'Core 1: Thread A')+box(156,8,140,35,'Core 2: Thread B')+centered(150,66,'run at the same time'),parallelLabel,'0 0 300 76'));
+ const methodLabels=['run(): call on current','start(): run on new thread','sleep(): pause current','join(): wait for target'];
+ const methodsLabel='run and sleep affect the current thread; start starts another thread and join waits for the target.';
+ const methods=diagramLayouts(
+  svg(methodLabels.map((label,i)=>box(5+i%2*310,8+Math.floor(i/2)*46,280,38,label)).join(''),methodsLabel,'0 0 600 100'),
+  svg(methodLabels.map((label,i)=>box(20,4+i*43,260,36,label)).join(''),methodsLabel,'0 0 300 171'));
+ const heapLabels=['Thread A: local v','Shared a[0]','Thread B: local v'];
+ const heap=diagramLayouts(
+  flow(heapLabels,'Each stack holds its own copy of a value read from the shared array.'),
+  compactFlow(heapLabels,'Both threads read and write the shared array element a[0].','↕'));
+ root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">TWO THREADS · ONE SHARED VALUE</span><h3>A single line is not a single instruction.</h3></div><div class="segmented"><button data-lock="false" class="selected" aria-pressed="true">Race condition</button><button data-lock="true" aria-pressed="false">Same mutex</button></div></div><div id="race-diagram"></div><div class="trace-message" aria-live="polite"></div>${playerControls()}<div class="invariant"><span>SEPARATE STACKS, SHARED HEAP</span>${heap}<span>ONE CORE: TIME SLICING</span>${labFlow(['Thread A runs','Thread B runs','Thread A resumes'],'Time slicing: one core alternates between threads.')}<span>TWO CORES: PARALLELISM</span>${parallel}<span>THREAD METHODS</span>${methods}</div>`;
  const controller=player(root,()=>raceFrames(locked),s=>{
-  redrawDiagram($('#race-diagram'),`<text x="590" y="24" text-anchor="end">time →</text>`+['A','B'].map((thread,i)=>{const y=44+i*65;return `<text x="12" y="${y+25}">Thread ${thread}</text>`+line(105,y+20,610,y+20)+s.order.map((a,n)=>a[0]===thread?box(115+n*120,y,108,42,`${a[1]==='r'?'read a[0]':'write v + 1'}${s.done.includes(a)?' ✓':''}`,s.done.at(-1)===a?'highlight':''):'').join('')}).join('')+box(230,166,170,42,`Shared a[0] = ${s.value}`,'highlight')+`<text x="20" y="191">A local v = ${s.local.A??'—'}</text><text x="430" y="191">B local v = ${s.local.B??'—'}</text>`+box(115,225,468,40,locked?`Mutex on a: ${s.owner?`held by Thread ${s.owner}`:'free'}`:'No mutex · possible final values: 1 or 2',s.owner?'highlight':''),`Thread interleaving; shared a[0] is ${s.value}. ${locked?`Mutex on a is ${s.owner?`held by Thread ${s.owner}`:'free'}.`:'Both reads can occur before either write.'}`,'0 0 640 280');
+  const actionLabel=action=>action[1]==='r'?'read a[0]':'write v + 1';
+  const status=locked?`Mutex on a: ${s.owner?`held by Thread ${s.owner}`:'free'}`:'No mutex · possible final values: 1 or 2';
+  redrawDiagram($('#race-diagram'),`<text x="590" y="24" text-anchor="end">time →</text>`+['A','B'].map((thread,i)=>{const y=44+i*65;return `<text x="12" y="${y+25}">Thread ${thread}</text>`+line(105,y+20,610,y+20)+s.order.map((a,n)=>a[0]===thread?box(115+n*120,y,108,42,`${actionLabel(a)}${s.done.includes(a)?' ✓':''}`,s.done.at(-1)===a?'highlight':''):'').join('')}).join('')+box(230,166,170,42,`Shared a[0] = ${s.value}`,'highlight')+`<text x="20" y="191">A local v = ${s.local.A??'—'}</text><text x="430" y="191">B local v = ${s.local.B??'—'}</text>`+box(115,225,468,40,status,s.owner?'highlight':''),`Thread interleaving; shared a[0] is ${s.value}. ${locked?`Mutex on a is ${s.owner?`held by Thread ${s.owner}`:'free'}.`:'Both reads can occur before either write.'}`,'0 0 640 280',compactRace(s,s.order,actionLabel,[status]));
   $('.trace-message',root).textContent=s.message;
  });
  root.querySelectorAll('[data-lock]').forEach(b=>b.addEventListener('click',()=>{locked=b.dataset.lock==='true';root.querySelectorAll('[data-lock]').forEach(x=>{x.classList.toggle('selected',x===b);x.setAttribute('aria-pressed',x===b)});controller.reset()}));cleanup=()=>controller.dispose();
@@ -177,12 +230,15 @@ function raceLab(){
 
 function bufferLab(){
  const root=$('#lab');let state=createBuffer(3);
- const deadlock=svg('<defs><marker id="deadlock-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="arrow-fill"/></marker></defs>'+box(12,18,200,45,'Chef holds numClean')+box(388,18,200,45,'Dishwasher holds numDirty')+'<path class="connector" marker-end="url(#deadlock-arrow)" d="M212 40 H385"/><path class="connector" marker-end="url(#deadlock-arrow)" d="M488 63 V98 H112 V66"/><text x="300" y="32" text-anchor="middle">waits for numDirty</text><text x="300" y="119" text-anchor="middle">waits for numClean</text>','The chef waits for the dishwasher’s numDirty mutex; the dishwasher waits for the chef’s numClean mutex.','0 0 600 130');
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">DISCUSSION 13 · SYNCHRONIZED BUFFER</span><h3>Full? Wait for space. Empty? Wait for data.</h3></div><button id="buffer-reset" class="icon-button" aria-label="Reset buffer">↺</button></div><div id="buffer-diagram"></div><p id="buffer-status" class="small muted"></p><div class="buffer-buttons"><button id="produce" class="button primary">Producer: enqueue +</button><button id="consume" class="button">Consumer A: dequeue −</button><button id="consume-b" class="button">Consumer B: dequeue −</button></div><div class="buffer-buttons">${Object.entries(bufferThreads).map(([id,name])=>`<button id="resume-${id}" class="button">Resume ${name}</button>`).join('')}</div><div id="buffer-log" class="trace-message" aria-live="polite"></div><div class="invariant"><span>GUARDED BY THIS</span><p>0 ≤ size ≤ capacity · iTail = (iHead + size) % capacity</p><p>Try: A dequeues → producer enqueues → B dequeues → resume A.</p></div><div class="two-diagrams"><div><h4>Waiting ≠ owning the mutex</h4>${svg(box(8,10,265,44,'wait(): release and park')+line(273,32,305,32)+box(305,10,287,44,'notifyAll(): eligible to compete')+line(448,54,448,70)+box(305,70,287,44,'reacquire and recheck')+box(8,70,265,44,'still full or empty? wait again')+line(273,92,305,92),'A false guard calls wait. Notification makes waiters eligible to compete; reacquire and recheck before proceeding.','0 0 600 125')}<p class="small muted">Proceed only if the guard allows it. notifyAll() does not release the mutex.</p></div><div><h4>Break the deadlock cycle</h4>${deadlock}<p class="small muted">If nesting is needed, both lock numClean before numDirty. Otherwise, use separate, non-nested critical sections.</p></div></div>`;
+ const deadlock=deadlockDiagram(svg('<defs><marker id="deadlock-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="arrow-fill"/></marker></defs>'+box(12,18,200,45,'Chef holds numClean')+box(388,18,200,45,'Dishwasher holds numDirty')+'<path class="connector" marker-end="url(#deadlock-arrow)" d="M212 40 H385"/><path class="connector" marker-end="url(#deadlock-arrow)" d="M488 63 V98 H112 V66"/><text x="300" y="32" text-anchor="middle">waits for numDirty</text><text x="300" y="119" text-anchor="middle">waits for numClean</text>','The chef waits for the dishwasher’s numDirty mutex; the dishwasher waits for the chef’s numClean mutex.','0 0 600 130'));
+ const waitLabel='A false guard calls wait. Notification makes waiters eligible to compete; reacquire and recheck before proceeding.';
+ const waiting=diagramLayouts(svg(box(8,10,265,44,'wait(): release and park')+line(273,32,305,32)+box(305,10,287,44,'notifyAll(): eligible to compete')+line(448,54,448,70)+box(305,70,287,44,'reacquire and recheck')+box(8,70,265,44,'still full or empty? wait again')+line(273,92,305,92),waitLabel,'0 0 600 125'),
+  compactFlow(['wait(): release and park','notifyAll(): eligible to compete','reacquire and recheck','still full or empty? wait again'],waitLabel));
+ root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">DISCUSSION 13 · SYNCHRONIZED BUFFER</span><h3>Full? Wait for space. Empty? Wait for data.</h3></div><button id="buffer-reset" class="icon-button" aria-label="Reset buffer">↺</button></div><div id="buffer-diagram"></div><p id="buffer-status" class="small muted"></p><div class="buffer-buttons"><button id="produce" class="button primary">Producer: enqueue +</button><button id="consume" class="button">Consumer A: dequeue −</button><button id="consume-b" class="button">Consumer B: dequeue −</button></div><div class="buffer-buttons">${Object.entries(bufferThreads).map(([id,name])=>`<button id="resume-${id}" class="button">Resume ${name}</button>`).join('')}</div><div id="buffer-log" class="trace-message" aria-live="polite"></div><div class="invariant"><span>GUARDED BY THIS</span><p>0 ≤ size ≤ capacity · iTail = (iHead + size) % capacity</p>${labFlow(['acquire mutex','while: wait()','change state','notifyAll → exit'],'Acquire the mutex, wait in a loop until the guard allows the update, change state, notify all waiters, and release the mutex.')}<p>Try: A dequeues → producer enqueues → B dequeues → resume A.</p></div><div class="two-diagrams"><div><h4>Waiting ≠ owning the mutex</h4>${waiting}<p class="small muted">Proceed only if the guard allows it. notifyAll() does not release the mutex.</p></div><div><h4>Break the deadlock cycle</h4>${deadlock}<p class="small muted">If nesting is needed, both lock numClean before numDirty. Otherwise, use separate, non-nested critical sections.</p></div></div>`;
  const buttons={produce:$('#produce'),consume:$('#consume'),consumeB:$('#consume-b')};
  function render(){
   const names=threads=>threads.map(t=>bufferThreads[t]).join(', ')||'∅';
-  redrawDiagram($('#buffer-diagram'),`<text x="44" y="35">PRODUCER →</text><text x="465" y="35">→ CONSUMER</text>${state.store.map((x,i)=>box(125+i*137,65,115,76,x===null?'empty':`item ${x}`,x!==null?'highlight':'')+`<text x="${182+i*137}" y="162" text-anchor="middle">index ${i}</text>`).join('')}<text x="320" y="197" text-anchor="middle">size = ${state.size} / ${state.capacity} · iHead = ${state.head} · iTail = ${state.tail}</text>`,'Three-slot ring buffer showing array contents, size, head, and tail.','0 0 640 215');
+  redrawDiagram($('#buffer-diagram'),`<text x="44" y="35">PRODUCER →</text><text x="465" y="35">→ CONSUMER</text>${state.store.map((x,i)=>box(125+i*137,65,115,76,x===null?'empty':`item ${x}`,x!==null?'highlight':'')+`<text x="${182+i*137}" y="162" text-anchor="middle">index ${i}</text>`).join('')}<text x="320" y="197" text-anchor="middle">size = ${state.size} / ${state.capacity} · iHead = ${state.head} · iTail = ${state.tail}</text>`,'Three-slot ring buffer showing array contents, size, head, and tail.','0 0 640 215',compactBuffer(state));
   $('#buffer-status').textContent=`Wait set: ${names(state.waiting)} · Eligible to reacquire: ${names(state.notified)}`;
   Object.entries(buttons).forEach(([id,button])=>{
    button.disabled=state.waiting.includes(id)||state.notified.includes(id);
@@ -265,7 +321,6 @@ function route(){
  $('#breadcrumb').innerHTML=`CS 2110 <span>/</span> ${escape(title||'Not found')}`;document.title=`${title||'Not found'} · CS 2110 revision lab`;
  $('#nav').querySelectorAll('a').forEach(a=>{const active=a.dataset.page===(page==='lecture'?`lecture/${id}`:page);a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  if(page==='home')home();else if(page==='lecture')lecturePage(id);else if(page==='practice')practicePage(id||22);else if(page==='sheet')cheatSheet();else if(page==='sources')sourcesPage();else notFound();
- if(page==='lecture'&&$('#lab'))$('.lab-top').insertAdjacentHTML('afterend','<p class="diagram-hint">Swipe wide diagrams to see the full trace ↔</p>');
  updateProgress();if(focusContent)$('#main').focus({preventScroll:true});window.scrollTo(0,0);
 }
 function setMenu(open){$('#menu-toggle').setAttribute('aria-expanded',String(open))}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A visual revision lab for Cornell CS 2110 Fall 2026. Explore lectures 22–27 with interactive traces, 36 practice questions, and a printable cheat sheet.">
+  <meta name="theme-color" content="#a62b32">
+  <title>CS 2110 · The revision lab</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('2110-theme')||'light'}catch{}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <aside class="sidebar" aria-label="Course navigation">
+    <a class="brand" href="#home"><span class="brand-icon">21<span>10</span></span><span>The revision lab<small>CORNELL · FALL 2026</small></span></a>
+    <div class="course-label">YOUR STUDY SPACE</div>
+    <nav id="nav"></nav>
+    <div class="sidebar-note"><span class="tiny-dot"></span> A little progress, every day.<div class="progress-track"><span id="side-progress"></span></div><small id="side-count">0 of 24 topics reviewed</small></div>
+    <a class="course-link" href="https://www.cs.cornell.edu/courses/cs2110/2026fa/" target="_blank" rel="noreferrer">Official course website ↗</a>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><span id="breadcrumb">CS 2110 <span>/</span> Overview</span><div><span class="exam-date">FINAL · WED, DEC 16</span><button id="theme" class="icon-button" aria-label="Switch to dark mode" title="Switch color theme">◐</button></div></header>
+    <main id="main" tabindex="-1"></main>
+    <footer>Made for making connections. <span>Lectures 22–27 only · <a href="#sources">Course sources</a> · Unofficial study aid</span></footer>
+  </div>
+  <noscript>This revision lab needs JavaScript for its interactive diagrams and pages.</noscript>
+</body>
+</html>

@@ -67,6 +67,11 @@ function verifyMobile() {
     ]) {
       await navigate(`lecture/${id}`);
       const wrapper = document.querySelector(`${diagram} .diagram-compact .diagram-scroll`);
+      if (id === 26) {
+        const sharedHeap = document.querySelector('.invariant .diagram-compact svg[aria-label^="Both threads read and write"]');
+        check(sharedHeap && visible(sharedHeap) && [...sharedHeap.querySelectorAll('text')].filter(text => text.textContent === '↕').length === 2,
+          'Each thread must have a bidirectional connection to the shared array element');
+      }
       for (const action of actions) {
         const before = wrapper.textContent;
         document.querySelector(action).click();

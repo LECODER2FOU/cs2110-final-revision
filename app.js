@@ -27,10 +27,10 @@ function flow(labels,label='Concept flow') {
  const w=600/labels.length;
  return svg(labels.map((l,i)=>box(i*w+5,20,w-25,48,l)+(i<labels.length-1?line((i+1)*w-18,44,(i+1)*w+2,44):'')).join(''),label,'0 0 600 90');
 }
-function compactFlow(labels,label) {
+function compactFlow(labels,label,connector='↓') {
  return svg(labels.map((text,i)=>{
   const y=i*53;
-  return box(25,y,250,34,text)+(i<labels.length-1?`<text x="150" y="${y+48}" text-anchor="middle">↓</text>`:'');
+  return box(25,y,250,34,text)+(i<labels.length-1?centered(150,y+48,connector):'');
  }).join(''),label,`0 0 300 ${labels.length*53-18}`);
 }
 function labFlow(labels,label='Concept flow') {
@@ -199,7 +199,7 @@ function deadlockDiagram(wide){
  const label='The chef waits for the dishwasher’s numDirty mutex; the dishwasher waits for the chef’s numClean mutex.';
  const body=box(34,4,260,38,'Chef holds numClean')+box(34,88,260,38,'Dishwasher holds numDirty')+
   centered(164,60,'waits for numDirty')+centered(164,80,'↓')+
-  '<path class="connector" d="M164 126 V139 M13 148 H61 M13 148 V23 H29"/>'+centered(28,28,'→')+
+  '<path class="connector" d="M164 126 V138 H13 V23 H29"/>'+centered(28,28,'→')+
   centered(164,152,'waits for numClean');
  return diagramLayouts(wide,svg(body,label,'0 0 300 162'));
 }
@@ -214,7 +214,11 @@ function raceLab(){
  const methods=diagramLayouts(
   svg(methodLabels.map((label,i)=>box(5+i%2*310,8+Math.floor(i/2)*46,280,38,label)).join(''),methodsLabel,'0 0 600 100'),
   svg(methodLabels.map((label,i)=>box(20,4+i*43,260,36,label)).join(''),methodsLabel,'0 0 300 171'));
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">TWO THREADS · ONE SHARED VALUE</span><h3>A single line is not a single instruction.</h3></div><div class="segmented"><button data-lock="false" class="selected" aria-pressed="true">Race condition</button><button data-lock="true" aria-pressed="false">Same mutex</button></div></div><div id="race-diagram"></div><div class="trace-message" aria-live="polite"></div>${playerControls()}<div class="invariant"><span>SEPARATE STACKS, SHARED HEAP</span>${labFlow(['Thread A: local v','Shared a[0]','Thread B: local v'],'Each stack holds its own copy of a value read from the shared array.')}<span>ONE CORE: TIME SLICING</span>${labFlow(['Thread A runs','Thread B runs','Thread A resumes'],'Time slicing: one core alternates between threads.')}<span>TWO CORES: PARALLELISM</span>${parallel}<span>THREAD METHODS</span>${methods}</div>`;
+ const heapLabels=['Thread A: local v','Shared a[0]','Thread B: local v'];
+ const heap=diagramLayouts(
+  flow(heapLabels,'Each stack holds its own copy of a value read from the shared array.'),
+  compactFlow(heapLabels,'Both threads read and write the shared array element a[0].','↕'));
+ root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">TWO THREADS · ONE SHARED VALUE</span><h3>A single line is not a single instruction.</h3></div><div class="segmented"><button data-lock="false" class="selected" aria-pressed="true">Race condition</button><button data-lock="true" aria-pressed="false">Same mutex</button></div></div><div id="race-diagram"></div><div class="trace-message" aria-live="polite"></div>${playerControls()}<div class="invariant"><span>SEPARATE STACKS, SHARED HEAP</span>${heap}<span>ONE CORE: TIME SLICING</span>${labFlow(['Thread A runs','Thread B runs','Thread A resumes'],'Time slicing: one core alternates between threads.')}<span>TWO CORES: PARALLELISM</span>${parallel}<span>THREAD METHODS</span>${methods}</div>`;
  const controller=player(root,()=>raceFrames(locked),s=>{
   const actionLabel=action=>action[1]==='r'?'read a[0]':'write v + 1';
   const status=locked?`Mutex on a: ${s.owner?`held by Thread ${s.owner}`:'free'}`:'No mutex · possible final values: 1 or 2';
@@ -230,7 +234,7 @@ function bufferLab(){
  const waitLabel='A false guard calls wait. Notification makes waiters eligible to compete; reacquire and recheck before proceeding.';
  const waiting=diagramLayouts(svg(box(8,10,265,44,'wait(): release and park')+line(273,32,305,32)+box(305,10,287,44,'notifyAll(): eligible to compete')+line(448,54,448,70)+box(305,70,287,44,'reacquire and recheck')+box(8,70,265,44,'still full or empty? wait again')+line(273,92,305,92),waitLabel,'0 0 600 125'),
   compactFlow(['wait(): release and park','notifyAll(): eligible to compete','reacquire and recheck','still full or empty? wait again'],waitLabel));
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">DISCUSSION 13 · SYNCHRONIZED BUFFER</span><h3>Full? Wait for space. Empty? Wait for data.</h3></div><button id="buffer-reset" class="icon-button" aria-label="Reset buffer">↺</button></div><div id="buffer-diagram"></div><p id="buffer-status" class="small muted"></p><div class="buffer-buttons"><button id="produce" class="button primary">Producer: enqueue +</button><button id="consume" class="button">Consumer A: dequeue −</button><button id="consume-b" class="button">Consumer B: dequeue −</button></div><div class="buffer-buttons">${Object.entries(bufferThreads).map(([id,name])=>`<button id="resume-${id}" class="button">Resume ${name}</button>`).join('')}</div><div id="buffer-log" class="trace-message" aria-live="polite"></div><div class="invariant"><span>GUARDED BY THIS</span><p>0 ≤ size ≤ capacity · iTail = (iHead + size) % capacity</p><p>Try: A dequeues → producer enqueues → B dequeues → resume A.</p></div><div class="two-diagrams"><div><h4>Waiting ≠ owning the mutex</h4>${waiting}<p class="small muted">Proceed only if the guard allows it. notifyAll() does not release the mutex.</p></div><div><h4>Break the deadlock cycle</h4>${deadlock}<p class="small muted">If nesting is needed, both lock numClean before numDirty. Otherwise, use separate, non-nested critical sections.</p></div></div>`;
+ root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">DISCUSSION 13 · SYNCHRONIZED BUFFER</span><h3>Full? Wait for space. Empty? Wait for data.</h3></div><button id="buffer-reset" class="icon-button" aria-label="Reset buffer">↺</button></div><div id="buffer-diagram"></div><p id="buffer-status" class="small muted"></p><div class="buffer-buttons"><button id="produce" class="button primary">Producer: enqueue +</button><button id="consume" class="button">Consumer A: dequeue −</button><button id="consume-b" class="button">Consumer B: dequeue −</button></div><div class="buffer-buttons">${Object.entries(bufferThreads).map(([id,name])=>`<button id="resume-${id}" class="button">Resume ${name}</button>`).join('')}</div><div id="buffer-log" class="trace-message" aria-live="polite"></div><div class="invariant"><span>GUARDED BY THIS</span><p>0 ≤ size ≤ capacity · iTail = (iHead + size) % capacity</p>${labFlow(['acquire mutex','while: wait()','change state','notifyAll → exit'],'Acquire the mutex, wait in a loop until the guard allows the update, change state, notify all waiters, and release the mutex.')}<p>Try: A dequeues → producer enqueues → B dequeues → resume A.</p></div><div class="two-diagrams"><div><h4>Waiting ≠ owning the mutex</h4>${waiting}<p class="small muted">Proceed only if the guard allows it. notifyAll() does not release the mutex.</p></div><div><h4>Break the deadlock cycle</h4>${deadlock}<p class="small muted">If nesting is needed, both lock numClean before numDirty. Otherwise, use separate, non-nested critical sections.</p></div></div>`;
  const buttons={produce:$('#produce'),consume:$('#consume'),consumeB:$('#consume-b')};
  function render(){
   const names=threads=>threads.map(t=>bufferThreads[t]).join(', ')||'∅';

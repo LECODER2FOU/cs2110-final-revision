@@ -60,7 +60,7 @@ export const sourceCode = {
     "file": "lec26/src/cs2110/TwoThreadsDemo.java"
   },
   "26/SleepJoinDemo.java": {
-    "text": "public static void main(String[] args) throws InterruptedException {\n    System.out.println(\"Starting Countdown!\");\n\n    Thread other = new Thread(SleepJoinDemo::countDown);\n    other.start();\n    other.join(); // wait for the countdown to finish\n\n    System.out.println(\"Happy New Year!\");\n}",
+    "text": "public static void countDown() {\n    for (int i=5; i>0; i--) {\n        System.out.println(i);\n        try {\n            Thread.sleep(1000);\n        } catch (InterruptedException e) {\n            // ignored\n        }\n    }\n}\n\npublic static void main(String[] args) throws InterruptedException {\n    System.out.println(\"Starting Countdown!\");\n\n    Thread other = new Thread(SleepJoinDemo::countDown);\n    other.start();\n    other.join(); // wait for the countdown to finish\n\n    System.out.println(\"Happy New Year!\");\n}",
     "source": "https://www.cs.cornell.edu/courses/cs2110/2026fa/lectures/lec26/lec26.zip",
     "file": "lec26/src/cs2110/SleepJoinDemo.java"
   },

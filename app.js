@@ -1,6 +1,6 @@
 import {lectures, practice, course, ticTacToeClick} from './content.js';
 import {sourceCode} from './sources.js';
-import {nodes,adjacency,weighted,traversalSnapshots,dijkstraSnapshots,raceFrames,createBuffer,bufferAction} from './algorithms.js';
+import {nodes,adjacency,weighted,traversalSnapshots,dijkstraSnapshots,raceFrames,createBuffer,bufferAction,bufferThreads} from './algorithms.js';
 
 const $ = (s,root=document)=>root.querySelector(s);
 const escape = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -167,10 +167,9 @@ function eventLab(){
 
 function raceLab(){
  const root=$('#lab');let locked=false;
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">TWO THREADS · ONE SHARED VALUE</span><h3>A single line is not a single instruction.</h3></div><div class="segmented"><button data-lock="false" class="selected" aria-pressed="true">Race condition</button><button data-lock="true" aria-pressed="false">Same mutex</button></div></div><div id="race-diagram"></div><div class="trace-message" aria-live="polite"></div>${playerControls()}<div class="invariant"><span>SEPARATE STACKS, SHARED HEAP</span>${flow(['Thread A: local v','Shared a[0]','Thread B: local v'])}<p>start(): new thread · run(): current thread · join(): wait for target · sleep(): pause current</p></div>`;
+ root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">TWO THREADS · ONE SHARED VALUE</span><h3>A single line is not a single instruction.</h3></div><div class="segmented"><button data-lock="false" class="selected" aria-pressed="true">Race condition</button><button data-lock="true" aria-pressed="false">Same mutex</button></div></div><div id="race-diagram"></div><div class="trace-message" aria-live="polite"></div>${playerControls()}<div class="invariant"><span>SEPARATE STACKS, SHARED HEAP</span>${flow(['Thread A: local v','Shared a[0]','Thread B: local v'],'Each stack holds its own copy of a value read from the shared array.')}<span>ONE CORE: TIME SLICING</span>${flow(['Thread A runs','Thread B runs','Thread A resumes'],'Time slicing: one core alternates between threads.')}<span>TWO CORES: PARALLELISM</span>${svg(box(5,8,280,35,'Core 1: Thread A runs')+box(315,8,280,35,'Core 2: Thread B runs')+'<text x="300" y="66" text-anchor="middle">at the same time</text>','Parallelism: both threads can run at the same time on different cores.','0 0 600 76')}<span>THREAD METHODS</span>${svg(['run(): call on current','start(): run on new thread','sleep(): pause current','join(): wait for target'].map((label,i)=>box(5+i%2*310,8+Math.floor(i/2)*46,280,38,label)).join(''),'run and sleep affect the current thread; start starts another thread and join waits for the target.','0 0 600 100')}</div>`;
  const controller=player(root,()=>raceFrames(locked),s=>{
-  const timeline=['Ar','Br','Aw','Bw'];
-  redrawDiagram($('#race-diagram'),['A','B'].map((thread,i)=>{const y=44+i*80;return `<text x="12" y="${y+25}">Thread ${thread}</text>`+line(105,y+20,610,y+20)+timeline.map((action,n)=>{const schedule=locked?['Ar','Aw','Br','Bw']:timeline;const a=schedule[n];return a[0]===thread?box(115+n*120,y,108,42,`${a[1]==='r'?'read':'write'}${s.done.includes(a)?' ✓':''}`,s.done.at(-1)===a?'highlight':''):''}).join('')}).join('')+box(230,217,170,50,`Shared a[0] = ${s.value}`,'highlight')+`<text x="20" y="246">A local v = ${s.local.A??'—'}</text><text x="430" y="246">B local v = ${s.local.B??'—'}</text><text x="320" y="298" text-anchor="middle">${locked?'A holds the mutex for read + write; B enters only after A releases it.':'Possible interleaving: both reads occur before either write.'}</text>`,'Thread interleaving timeline with separate local values and shared counter.','0 0 640 325');
+  redrawDiagram($('#race-diagram'),`<text x="590" y="24" text-anchor="end">time →</text>`+['A','B'].map((thread,i)=>{const y=44+i*65;return `<text x="12" y="${y+25}">Thread ${thread}</text>`+line(105,y+20,610,y+20)+s.order.map((a,n)=>a[0]===thread?box(115+n*120,y,108,42,`${a[1]==='r'?'read a[0]':'write v + 1'}${s.done.includes(a)?' ✓':''}`,s.done.at(-1)===a?'highlight':''):'').join('')}).join('')+box(230,166,170,42,`Shared a[0] = ${s.value}`,'highlight')+`<text x="20" y="191">A local v = ${s.local.A??'—'}</text><text x="430" y="191">B local v = ${s.local.B??'—'}</text>`+box(115,225,468,40,locked?`Mutex on a: ${s.owner?`held by Thread ${s.owner}`:'free'}`:'No mutex · possible final values: 1 or 2',s.owner?'highlight':''),`Thread interleaving; shared a[0] is ${s.value}. ${locked?`Mutex on a is ${s.owner?`held by Thread ${s.owner}`:'free'}.`:'Both reads can occur before either write.'}`,'0 0 640 280');
   $('.trace-message',root).textContent=s.message;
  });
  root.querySelectorAll('[data-lock]').forEach(b=>b.addEventListener('click',()=>{locked=b.dataset.lock==='true';root.querySelectorAll('[data-lock]').forEach(x=>{x.classList.toggle('selected',x===b);x.setAttribute('aria-pressed',x===b)});controller.reset()}));cleanup=()=>controller.dispose();
@@ -178,12 +177,24 @@ function raceLab(){
 
 function bufferLab(){
  const root=$('#lab');let state=createBuffer(3);
- root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">DISCUSSION 13 · SYNCHRONIZED BUFFER</span><h3>Full? Wait for space. Empty? Wait for data.</h3></div><button id="buffer-reset" class="icon-button" aria-label="Reset buffer">↺</button></div><div id="buffer-diagram"></div><div class="buffer-buttons"><button id="produce" class="button primary">Producer: enqueue +</button><button id="consume" class="button">Consumer: dequeue −</button></div><div id="buffer-log" class="trace-message" aria-live="polite"></div><div class="invariant"><span>GUARDED BY THIS</span><p>0 ≤ size ≤ capacity · iTail = (iHead + size) % capacity</p>${flow(['acquire mutex','while: wait()','change state','notifyAll → exit'])}</div><div class="two-diagrams"><div><h4>Waiting ≠ owning the mutex</h4>${flow(['wait: release','wait set','notifyAll','reacquire + recheck'])}<p class="small muted">notifyAll does not release the mutex. wait releases only its target mutex.</p></div><div><h4>Break the deadlock cycle</h4>${svg(box(20,20,230,42,'T1 holds clean, wants dirty')+box(340,20,230,42,'T2 holds dirty, wants clean')+'<path class="connector" d="M250 41 H340 M455 62 V92 H135 V62"/><text x="300" y="126" text-anchor="middle">Fix: both acquire clean → dirty, in the same order.</text>','Two threads holding different locks and each requesting the other form a deadlock.','0 0 600 150')}</div></div>`;
+ const deadlock=svg('<defs><marker id="deadlock-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="arrow-fill"/></marker></defs>'+box(12,18,200,45,'Chef holds numClean')+box(388,18,200,45,'Dishwasher holds numDirty')+'<path class="connector" marker-end="url(#deadlock-arrow)" d="M212 40 H385"/><path class="connector" marker-end="url(#deadlock-arrow)" d="M488 63 V98 H112 V66"/><text x="300" y="32" text-anchor="middle">waits for numDirty</text><text x="300" y="119" text-anchor="middle">waits for numClean</text>','The chef waits for the dishwasher’s numDirty mutex; the dishwasher waits for the chef’s numClean mutex.','0 0 600 130');
+ root.innerHTML=`<div class="lab-top"><div><span class="eyebrow">DISCUSSION 13 · SYNCHRONIZED BUFFER</span><h3>Full? Wait for space. Empty? Wait for data.</h3></div><button id="buffer-reset" class="icon-button" aria-label="Reset buffer">↺</button></div><div id="buffer-diagram"></div><p id="buffer-status" class="small muted"></p><div class="buffer-buttons"><button id="produce" class="button primary">Producer: enqueue +</button><button id="consume" class="button">Consumer A: dequeue −</button><button id="consume-b" class="button">Consumer B: dequeue −</button></div><div class="buffer-buttons">${Object.entries(bufferThreads).map(([id,name])=>`<button id="resume-${id}" class="button">Resume ${name}</button>`).join('')}</div><div id="buffer-log" class="trace-message" aria-live="polite"></div><div class="invariant"><span>GUARDED BY THIS</span><p>0 ≤ size ≤ capacity · iTail = (iHead + size) % capacity</p><p>Try: A dequeues → producer enqueues → B dequeues → resume A.</p></div><div class="two-diagrams"><div><h4>Waiting ≠ owning the mutex</h4>${svg(box(8,10,265,44,'wait(): release and park')+line(273,32,305,32)+box(305,10,287,44,'notifyAll(): eligible to compete')+line(448,54,448,70)+box(305,70,287,44,'reacquire and recheck')+box(8,70,265,44,'still full or empty? wait again')+line(273,92,305,92),'A false guard calls wait. Notification makes waiters eligible to compete; reacquire and recheck before proceeding.','0 0 600 125')}<p class="small muted">Proceed only if the guard allows it. notifyAll() does not release the mutex.</p></div><div><h4>Break the deadlock cycle</h4>${deadlock}<p class="small muted">If nesting is needed, both lock numClean before numDirty. Otherwise, use separate, non-nested critical sections.</p></div></div>`;
+ const buttons={produce:$('#produce'),consume:$('#consume'),consumeB:$('#consume-b')};
  function render(){
-  redrawDiagram($('#buffer-diagram'),`<text x="44" y="35">PRODUCER →</text><text x="465" y="35">→ CONSUMER</text>${state.store.map((x,i)=>box(125+i*137,65,115,76,x===null?'empty':`item ${x}`,x!==null?'highlight':'')+`<text x="${182+i*137}" y="162" text-anchor="middle">index ${i}</text>`).join('')}<text x="320" y="205" text-anchor="middle">size = ${state.size} / ${state.capacity} · iHead = ${state.head} · iTail = ${state.tail}</text><text x="320" y="244" text-anchor="middle">Wait set: ${state.waiting.length?state.waiting.join(', '):'∅'} · Mutex free between operations</text>`,'Three-slot ring buffer showing array contents, size, head, tail, and waiting threads.','0 0 640 270');
+  const names=threads=>threads.map(t=>bufferThreads[t]).join(', ')||'∅';
+  redrawDiagram($('#buffer-diagram'),`<text x="44" y="35">PRODUCER →</text><text x="465" y="35">→ CONSUMER</text>${state.store.map((x,i)=>box(125+i*137,65,115,76,x===null?'empty':`item ${x}`,x!==null?'highlight':'')+`<text x="${182+i*137}" y="162" text-anchor="middle">index ${i}</text>`).join('')}<text x="320" y="197" text-anchor="middle">size = ${state.size} / ${state.capacity} · iHead = ${state.head} · iTail = ${state.tail}</text>`,'Three-slot ring buffer showing array contents, size, head, and tail.','0 0 640 215');
+  $('#buffer-status').textContent=`Wait set: ${names(state.waiting)} · Eligible to reacquire: ${names(state.notified)}`;
+  Object.entries(buttons).forEach(([id,button])=>{
+   button.disabled=state.waiting.includes(id)||state.notified.includes(id);
+   $(`#resume-${id}`).disabled=!state.notified.includes(id);
+  });
   $('#buffer-log').innerHTML=state.log.map(escape).join('<br>');
  }
- $('#produce').addEventListener('click',()=>{state=bufferAction(state,'produce');render()});$('#consume').addEventListener('click',()=>{state=bufferAction(state,'consume');render()});$('#buffer-reset').addEventListener('click',()=>{state=createBuffer(3);render()});render();
+ Object.entries(buttons).forEach(([id,button])=>{
+  button.addEventListener('click',()=>{state=bufferAction(state,id);render()});
+  $(`#resume-${id}`).addEventListener('click',()=>{state=bufferAction(state,id,true);render()});
+ });
+ $('#buffer-reset').addEventListener('click',()=>{state=createBuffer(3);render()});render();
 }
 
 function lecturePage(id){
@@ -192,31 +203,31 @@ function lecturePage(id){
  if(id===22||id===23)graphLab(id);else if(id===24)guiLab();else if(id===25)eventLab();else if(id===26)raceLab();else bufferLab();
  // Concise verbatim release excerpts, with a separately labeled discussion adaptation.
  const codes={22:[['DFS traversal','22/Traversals.java'],['BFS traversal','22/BFS.java']],23:[['Dijkstra','23/DijkstraDemo.java'],['Reconstruct path','23/ReconstructPath.java'],['Augmented BFS','23/BFSDemo.java']],24:[['Build the frame','24/TicTacToeGraphical#constructor'],['Initialize on the EDT','24/TicTacToeGraphical.java'],['Update & paint','24/TicTacToeCell.java']],25:[['Register listeners','25/TicTacToeGraphical.java'],['Handle a click','25/TicTacToeGrid.java']],26:[['Race condition','26/RaceConditionDemo.java'],['run / start','26/TwoThreadsDemo.java'],['sleep / join','26/SleepJoinDemo.java']],27:[['Guard a condition','27/KitchenSimulation.java'],['Bounded buffer','buffer']]};
- const bufferCode=`// Discussion 13 pattern (adapted from the handout).
+ const bufferCode=`// Discussion 13, Exercise 3 (adapted: guards inlined, assertions omitted).
 // Inside ConcurrentRingBuffer<T>; all state guarded by this.
 public synchronized void enqueue(T x) throws InterruptedException {
     while (size == store.length) {
-        wait();
+        this.wait();
     }
     store[iTail] = x;
     iTail = (iTail + 1) % store.length;
     size += 1;
-    notifyAll();
+    this.notifyAll();
 }
 
 public synchronized T dequeue() throws InterruptedException {
     while (size == 0) {
-        wait();
+        this.wait();
     }
     T ans = store[iHead];
     store[iHead] = null;
     iHead = (iHead + 1) % store.length;
     size -= 1;
-    notifyAll();
+    this.notifyAll();
     return ans;
 }`;
  const setCode=index=>{
-  const [title,key]=codes[id][index],s=sourceCode[key];$('#code-title').textContent=title;$('#code-content').textContent=key==='buffer'?bufferCode:s.text;$('#code-source').href=key==='buffer'?course+'discussions/dis13/':s.source;$('#code-note').textContent=key==='buffer'?'Adapted study implementation, not a verbatim lecture excerpt.':'Course excerpt · indentation normalized · '+s.file;
+  const [title,key]=codes[id][index],s=sourceCode[key];$('#code-title').textContent=title;$('#code-content').textContent=key==='buffer'?bufferCode:s.text;$('#code-source').href=key==='buffer'?course+'discussions/dis13/src/cs2110/ConcurrentRingBufferSolution.java':s.source;$('#code-note').textContent=key==='buffer'?'Discussion 13 adaptation · both methods lock the same receiver (this).':'Course excerpt · indentation normalized · '+s.file;
   $('#code-tabs').querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('selected',i===index);b.setAttribute('aria-pressed',i===index)})
  };
  $('#code-tabs').innerHTML=codes[id].map(([name],i)=>`<button data-code="${i}">${name}</button>`).join('');$('#code-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-code]');if(b)setCode(Number(b.dataset.code))});setCode(0);

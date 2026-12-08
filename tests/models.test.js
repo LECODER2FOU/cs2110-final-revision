@@ -77,6 +77,8 @@ test('Snapshots are independent and preserve earlier states', () => {
 test('Unlocked read-modify-write loses an update; a shared lock prevents it', () => {
   assert.equal(raceFrames(false).at(-1).value,1);
   assert.equal(raceFrames(true).at(-1).value,2);
+  assert.deepEqual(raceFrames(true).map(frame=>frame.owner),[null,'A',null,'B',null]);
+  assert.deepEqual(raceFrames(true).at(-1).order,['Ar','Aw','Br','Bw']);
 });
 
 test('Ring buffer blocks, releases the mutex, then wakes/rechecks the consumer', () => {
@@ -84,10 +86,14 @@ test('Ring buffer blocks, releases the mutex, then wakes/rechecks the consumer',
   const blocked=bufferAction(initial,'consume');
   assert.deepEqual(blocked.waiting,['consume']);
   assert.match(blocked.log.join(' '), /wait\(\); releases/);
-  const resumed=bufferAction(blocked,'produce');
+  const notified=bufferAction(blocked,'produce');
+  assert.equal(notified.size,1);
+  assert.deepEqual(notified.waiting,[]);
+  assert.deepEqual(notified.notified,['consume']);
+  const resumed=bufferAction(notified,'consume',true);
   assert.equal(resumed.size,0);
   assert.deepEqual(resumed.waiting,[]);
-  assert.match(resumed.log.join(' '), /Consumer reacquires, rechecks/);
+  assert.match(resumed.log.join(' '), /Consumer A reacquires, rechecks/);
   assert.deepEqual(initial,createBuffer(3));
 });
 
@@ -96,6 +102,8 @@ test('A full buffer wakes the producer after dequeue; tail wraps without overwri
   s=bufferAction(s,'produce');s=bufferAction(s,'produce');s=bufferAction(s,'produce');
   assert.deepEqual(s.waiting,['produce']);
   s=bufferAction(s,'consume');
+  assert.deepEqual(s.notified,['produce']);
+  s=bufferAction(s,'produce',true);
   assert.equal(s.size,2);
   assert.deepEqual(s.store,[3,2]);
   assert.equal(s.head,1);
@@ -103,11 +111,28 @@ test('A full buffer wakes the producer after dequeue; tail wraps without overwri
   assert.deepEqual(s.waiting,[]);
 });
 
+test('Both consumers are notified, but only the first to reacquire can take the item', () => {
+  let s=createBuffer(2);
+  s=bufferAction(s,'consume');
+  s=bufferAction(s,'consumeB');
+  s=bufferAction(s,'produce');
+  assert.deepEqual(s.notified,['consume','consumeB']);
+  s=bufferAction(s,'consumeB',true);
+  assert.equal(s.size,0);
+  assert.deepEqual(s.notified,['consume']);
+  s=bufferAction(s,'consume',true);
+  assert.equal(s.size,0);
+  assert.deepEqual(s.waiting,['consume']);
+  assert.deepEqual(s.notified,[]);
+  assert.match(s.log.join(' '), /rechecks: empty → wait\(\)/);
+});
+
 test('All short producer/consumer schedules preserve ring-buffer invariants', () => {
   for (let mask=0;mask<256;mask++) {
     let s=createBuffer(3);
     for (let i=0;i<8;i++) {
       s=bufferAction(s,mask & (1<<i)?'produce':'consume');
+      for (const thread of s.notified) s=bufferAction(s,thread,true);
       assert.ok(s.size>=0 && s.size<=s.capacity);
       assert.ok(s.head>=0 && s.head<s.capacity && s.tail>=0 && s.tail<s.capacity);
       assert.equal(s.store.filter(x=>x!==null).length,s.size);
@@ -116,6 +141,12 @@ test('All short producer/consumer schedules preserve ring-buffer invariants', ()
       assert.deepEqual(queue,[...queue].sort((a,b)=>a-b));
     }
   }
+});
+
+test('The Lecture 26 sleep and join excerpt shows what each thread does', () => {
+  const snippet=sourceCode['26/SleepJoinDemo.java'].text;
+  assert.match(snippet,/void countDown\(\)[\s\S]*Thread\.sleep\(1000\)/);
+  assert.match(snippet,/other\.start\(\);\s+other\.join\(\);/);
 });
 
 test('Study scope is exactly six lectures, each with six questions and attributed code', () => {

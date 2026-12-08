@@ -68,41 +68,46 @@ export function dijkstraSnapshots() {
 export function raceFrames(locked=false) {
   const order=locked?['Ar','Aw','Br','Bw']:['Ar','Br','Aw','Bw'];
   let value=0;const local={A:null,B:null};
-  const frames=[{value,local:{...local},done:[],message:'Shared a[0] = 0. Both threads will increment once.'}];
+  const frames=[{order,value,local:{...local},done:[],owner:null,message:'Shared a[0] = 0. Both threads will increment once.'}];
   const done=[];
   for(const action of order) {
     const [thread,op]=action;
     if(op==='r') local[thread]=value; else value=local[thread]+1;
     done.push(action);
-    frames.push({value,local:{...local},done:[...done],message:op==='r'?`Thread ${thread} reads ${value} into its local v.`:`Thread ${thread} writes ${value} to a[0].${!locked&&done.length===4?' Lost update: expected 2.':''}`});
+    const read=op==='r', owner=locked&&read?thread:null;
+    frames.push({order,value,local:{...local},done:[...done],owner,message:read
+      ? `${locked?`Thread ${thread} acquires the mutex. `:''}Thread ${thread} reads ${value} into its local v.`
+      : `Thread ${thread} writes v + 1 = ${value} to a[0].${locked?` Thread ${thread} releases the mutex.`:done.length===4?' Lost update: expected 2.':''}`});
   }
   return frames;
 }
 
+export const bufferThreads={produce:'Producer',consume:'Consumer A',consumeB:'Consumer B'};
+
 export function createBuffer(capacity=3) {
   if(!Number.isInteger(capacity)||capacity<1) throw new RangeError('Positive capacity required');
-  return {capacity,store:Array(capacity).fill(null),head:0,tail:0,size:0,waiting:[],next:1,log:['Empty buffer. Mutex: this.']};
+  return {capacity,store:Array(capacity).fill(null),head:0,tail:0,size:0,waiting:[],notified:[],next:1,log:['Empty buffer. Mutex: this.']};
 }
-// Each call models a complete synchronized operation, including monitor exit.
-// Resumed waiters reacquire and recheck before their operation completes.
-export function bufferAction(state,action) {
+export function bufferAction(state,thread,resume=false) {
+  if(!Object.hasOwn(bufferThreads,thread)) throw new RangeError('Unknown buffer thread');
   const s=clone(state);s.log=[];
-  if(!['produce','consume'].includes(action)) throw new RangeError('Unknown operation');
-  function execute(type,resumed=false) {
-    const blocked=type==='produce'?s.size===s.capacity:s.size===0;
-    if(blocked) {
-      if(!s.waiting.includes(type)) s.waiting.push(type);
-      s.log.push(`${type==='produce'?'Producer':'Consumer'}: ${resumed?'rechecks; ':''}${type==='produce'?'full':'empty'} → wait(); releases this mutex.`);
-      return false;
-    }
-    s.waiting=s.waiting.filter(x=>x!==type);
-    if(type==='produce') {const item=s.next++;s.store[s.tail]=item;s.tail=(s.tail+1)%s.capacity;s.size++;s.log.push(`Producer ${resumed?'reacquires, rechecks, and ':''}enqueues ${item}.`);}
-    else {const item=s.store[s.head];s.store[s.head]=null;s.head=(s.head+1)%s.capacity;s.size--;s.log.push(`Consumer ${resumed?'reacquires, rechecks, and ':''}dequeues ${item}.`);}
-    s.log.push('notifyAll(); exit synchronized method → release mutex.');
-    return true;
+  const name=bufferThreads[thread], producing=thread==='produce';
+  if(resume) {
+    if(!s.notified.includes(thread)) {s.log.push(`${name} is not eligible to reacquire the mutex.`);return s;}
+    s.notified=s.notified.filter(t=>t!==thread);
+  }else if(s.waiting.includes(thread)||s.notified.includes(thread)){
+    s.log.push(`${name} already has a pending call.`);return s;
   }
-  if(s.waiting.includes(action)) {s.log.push('That thread is waiting; the other thread must change the condition.');return s;}
-  const waitingBefore=[...s.waiting];
-  if(execute(action)) for(const waiter of waitingBefore) execute(waiter,true);
+  if(producing?s.size===s.capacity:s.size===0) {
+    s.waiting.push(thread);
+    s.log.push(`${name} ${resume?'reacquires and rechecks':'acquires and checks'}: ${producing?'full':'empty'} → wait(); releases this mutex.`);
+    return s;
+  }
+  const prefix=`${name} ${resume?'reacquires, rechecks, and ':''}`;
+  if(producing) {const item=s.next++;s.store[s.tail]=item;s.tail=(s.tail+1)%s.capacity;s.size++;s.log.push(`${prefix}enqueues ${item}.`);}
+  else {const item=s.store[s.head];s.store[s.head]=null;s.head=(s.head+1)%s.capacity;s.size--;s.log.push(`${prefix}dequeues ${item}.`);}
+  s.notified.push(...s.waiting);
+  s.waiting=[];
+  s.log.push('notifyAll(); exit synchronized method → release mutex.');
   return s;
 }

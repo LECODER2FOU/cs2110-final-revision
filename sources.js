@@ -14,6 +14,16 @@ export const sourceCode = {
     "source": "https://www.cs.cornell.edu/courses/cs2110/2026fa/lectures/lec23/lec23.zip",
     "file": "lec23/src/cs2110/DijkstraDemo.java"
   },
+  "23/ReconstructPath.java": {
+    "text": "public record PathInfo<V extends Vertex<?>>(double distance, V prev) {\n    @Override\n    public String toString() {\n        return \"{distance = \" + distance + \", prev = \" + (prev == null ? \"null\" : prev.label()) + \"}\";\n    }\n}\n\npublic static <V extends Vertex<?>> List<V> reconstructPath(Map<V,PathInfo<V>> info, V src, V dst) {\n    List<V> path = new LinkedList<>();\n    path.add(dst);\n    while (!path.getFirst().equals(src)) {\n        path.addFirst(info.get(path.getFirst()).prev());\n    }\n    return path;\n}",
+    "source": "https://www.cs.cornell.edu/courses/cs2110/2026fa/lectures/lec23/lec23.zip",
+    "file": "lec23/src/cs2110/DijkstraDemo.java"
+  },
+  "23/BFSDemo.java": {
+    "text": "public static <V extends Vertex<E>,E extends Edge<V>> Map<V, PathInfo<V>> bfsPaths(V src) {\n\n    // Map associating PathInfo to all discovered vertices\n    Map<V, PathInfo<V>> discovered = new LinkedHashMap<>();\n\n    // Queue of discovered vertices that have not yet been visited\n    Queue<V> frontier = new LinkedList<>();\n\n    discovered.put(src, new PathInfo<>(0, null)); // s does not have a \"prev\" vertex\n    frontier.add(src);\n\n    while(!frontier.isEmpty()) {\n        V v = frontier.remove();\n\n        for (E edge : v.outgoingEdges()) { // enqueue unvisited neighbors\n            V neighbor = edge.head();\n            if (!discovered.containsKey(neighbor)) {\n                int level = discovered.get(v).level + 1;\n                discovered.put(neighbor, new PathInfo<>(level, v));\n                frontier.add(neighbor);\n            }\n        }\n    }\n\n    return discovered;\n}",
+    "source": "https://www.cs.cornell.edu/courses/cs2110/2026fa/lectures/lec23/lec23.zip",
+    "file": "lec23/src/cs2110/BFSDemo.java"
+  },
   "24/TicTacToeGraphical#constructor": {
     "text": "public TicTacToeGraphical() {\n    setTitle(\"Tic-Tac-Toe\");\n    setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // gentle way to close application\n    setResizable(false); // prevent resizing frame to make drawing code simpler\n\n    TicTacToeGrid grid = new TicTacToeGrid();\n    add(grid); // JFrame has default BorderLayout. This adds the grid to the center\n\n    // create and add a label for the player turn message to the top of the frame\n    JLabel turnLabel = new JLabel(\"It's your turn Player X. Select a cell to claim.\", SwingConstants.CENTER);\n    turnLabel.setFont(turnLabel.getFont().deriveFont(16.0f)); // increase font size\n    turnLabel.setBackground(Color.WHITE);\n    turnLabel.setOpaque(true);\n    turnLabel.setBorder(new EmptyBorder(10, 10, 10, 10)); // padding around text\n    add(turnLabel, BorderLayout.NORTH);\n\n    // create and add reset button to bottom of frame\n    JButton resetButton = new JButton(\"Reset\");\n    resetButton.setFont(resetButton.getFont().deriveFont(20.0f)); // increase font size\n    add(resetButton, BorderLayout.SOUTH);\n\n    pack(); // adjust size of frame based on its components\n}",
     "source": "https://www.cs.cornell.edu/courses/cs2110/2026fa/lectures/lec24/lec24.zip",

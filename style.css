@@ -26,5 +26,44 @@
 @media(max-width:960px){.swing-flow.event-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.swing-lab .layout-pair,.swing-lab .invariant .swing-flow{grid-template-columns:1fr}.swing-flow.event-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
-@page{size:A4 landscape;margin:9mm}
-@media print{html,body{margin:0!important;padding:0!important;background:white!important;color:#202820!important;font-family:Arial,sans-serif!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.sidebar,.topbar,.no-print,footer,.skip{display:none!important}.workspace{margin:0!important}main{padding:0!important;margin:0!important;max-width:none!important;min-height:0!important}body:not(.sheet-page) main:before{content:'For a one-page reference, open the Cheat sheet page before printing.';display:block;margin-bottom:20px}.cheat-sheet{border:none;border-radius:0;padding:0!important;background:white!important;color:#202820!important}.cheat-sheet>header{display:flex!important;margin-bottom:4mm;padding-bottom:3mm}.cheat-sheet h2{font:28px Georgia,serif;margin-top:2mm}.cheat-sheet .eyebrow{font-size:8px;color:#667062}.cheat-sheet>header>span{font-size:7px;color:#667062}.sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4mm 6mm!important}.sheet-grid article{break-inside:avoid}.sheet-grid h3{font-size:11px}.sheet-grid h3 span{font-size:9px;color:#a62b32}.sheet-grid li{color:#333c33!important;font:8.5px/1.5 Arial,sans-serif!important;margin-bottom:1.7mm}.sheet-grid ul{padding-left:12px}.sheet-diagram svg{height:10mm!important;margin:1mm 0}.sheet-diagram .diagram-box rect{fill:#f3f5ee;stroke:#d4dacf}.sheet-diagram .diagram-box text{fill:#334033}.sheet-footer{font-size:7px;color:#667062;border-color:#d4dacf;margin-top:4mm;padding-top:3mm}.sheet-page{--text:#202820;--text-muted:#667062;--bg:#fff;--surface:#fff;--border:#d4dacf;--green:#536b46;--green-soft:#f3f5ee}a{color:inherit}details:not([open]){display:none}}
+#menu-toggle,.map-compact,.graph-compact,.diagram-hint{display:none}
+.diagram-scroll{display:contents}
+.map-lines path,.connector,.graph-edge{stroke:var(--text-muted)}
+.map-lines path{marker-end:var(--map-marker)}
+.graph-node.visiting text:not(.node-distance){fill:#182017}
+.graph-node.far circle,.legend-dot.far{stroke:var(--text-muted);border-color:var(--text-muted)}
+.mini-illustration .connector{stroke-opacity:1}
+.mini-illustration svg text{font-size:12px}
+.sheet-diagram svg text{font-size:22px}
+@media screen and (max-width:960px){
+ .graph-layout{grid-template-columns:minmax(0,1fr)}
+ .state-panel{grid-template-columns:minmax(0,130px) minmax(0,1fr)}
+ .distance-table td:not(:first-child){min-width:0}
+}
+@media screen and (max-width:700px){
+ .sidebar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding-bottom:12px}
+ .sidebar .brand{margin:0}
+ #menu-toggle{display:block;min-height:44px;padding:0 12px}
+ #nav{display:none;grid-column:1/-1;padding:9px 0 0;overflow:visible}
+ #menu-toggle[aria-expanded=true]~#nav{display:grid;gap:4px}
+ #nav>a{font-size:13px;min-height:44px;white-space:normal}
+ .map-wide,.graph-wide{display:none}
+ .map-compact,.graph-compact{display:block;max-width:400px;margin:auto}
+ .map-scroll{overflow:visible}
+ .map-scroll svg{min-width:0}
+ .map-card .section-heading .small{display:block}
+ .map-card .section-heading{display:block}
+ .map-node rect{stroke:var(--text-muted)}
+ .map-compact .map-title{font-size:13px}
+ .topic-checks label{font-size:11px;align-items:flex-start}
+ .topic-checks input{flex:0 0 14px;width:14px;height:14px}
+ .lab-card .diagram-scroll{display:block;overflow-x:auto}
+ .lab-card .diagram-scroll svg{min-width:var(--diagram-width)}
+ .lab-card .graph-compact svg,.lab-card .layout-pair svg{min-width:0}
+ #lab:has(.graph-layout) .diagram-hint{display:none}
+ .diagram-hint{display:block;margin:0 0 8px;color:var(--text-muted);font-size:11px}
+ .layout-pair{grid-template-columns:minmax(0,1fr)}
+ .layout-pair svg{max-height:none}
+}
+@page{size:landscape;margin:9mm}
+@media print{html,body{margin:0!important;padding:0!important;background:white!important;color:#202820!important;font-family:Arial,sans-serif!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.sidebar,.topbar,.no-print,footer,.skip{display:none!important}.workspace{margin:0!important}main{padding:0!important;margin:0!important;max-width:none!important;min-height:0!important}body:not(.sheet-page) main:before{content:'For a one-page reference, open the Cheat sheet page before printing.';display:block;margin-bottom:20px}.cheat-sheet{border:none;border-radius:0;padding:0!important;background:white!important;color:#202820!important}.cheat-sheet>header{display:flex!important;margin-bottom:4mm;padding-bottom:3mm}.cheat-sheet h2{font:28px Georgia,serif;margin-top:2mm}.cheat-sheet .eyebrow{font-size:8px;color:#667062}.cheat-sheet>header>span{font-size:7px;color:#667062}.sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4mm 6mm!important}.sheet-grid article{break-inside:avoid}.sheet-grid h3{font-size:11px}.sheet-grid h3 span{font-size:9px;color:#a62b32}.sheet-grid li{color:#333c33!important;font:10.5px/1.45 Arial,sans-serif!important;margin-bottom:1.7mm}.sheet-grid ul{padding-left:12px}.sheet-diagram svg{height:10mm!important;margin:1mm 0}.sheet-diagram .diagram-box rect{fill:#f3f5ee;stroke:#d4dacf}.sheet-diagram .diagram-box text{fill:#334033;font-size:28px}.sheet-footer{font-size:8px;color:#667062;border-color:#d4dacf;margin-top:4mm;padding-top:3mm}.sheet-page{--text:#202820;--text-muted:#667062;--bg:#fff;--surface:#fff;--border:#d4dacf;--green:#536b46;--green-soft:#f3f5ee}a{color:inherit}details:not([open]){display:none}}
